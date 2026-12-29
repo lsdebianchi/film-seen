@@ -76,6 +76,11 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .stamp.want{top:auto;bottom:30%;left:50%;transform:translateX(-50%);color:#2a7fc1;white-space:nowrap}
 #bAddTop{margin-left:auto}
 .quiet{display:block;margin:56px auto 0;border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline}
+#swipe{height:clamp(380px,calc(100vh - 195px),660px);height:clamp(380px,calc(100dvh - 195px),660px)}
+.acts{grid-template-columns:1fr 52px 52px 1fr}
+#bUndo{display:flex;margin:-4px auto 0;padding:6px 16px;font-size:13px}
+.stamp.unsure{bottom:auto;top:22px;left:50%;transform:translateX(-50%);color:var(--gold)}
+h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -101,8 +106,9 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 <section id="swipeView">
     <div id="swipe" class="card"></div>
     <div class="acts">
-      <button id="bUndo" class="iconed" data-icon="undo" aria-label="Undo" disabled></button><button id="bNo" class="iconed" data-icon="x" style="color:var(--no)">No</button><button id="bWant" class="iconed" data-icon="bookmark" aria-label="To watch" style="color:#2a7fc1"></button><button id="bMaybe" class="iconed" data-icon="help" aria-label="Unsure"></button><button id="bYes" class="iconed" data-icon="check" style="color:var(--yes)">Seen</button>
+      <button id="bNo" class="iconed" data-icon="x" style="color:var(--no)">No</button><button id="bWant" class="iconed" data-icon="bookmark" aria-label="To watch" style="color:#2a7fc1"></button><button id="bMaybe" class="iconed" data-icon="help" aria-label="Unsure"></button><button id="bYes" class="iconed" data-icon="check" style="color:var(--yes)">Seen</button>
     </div>
+    <button id="bUndo" class="iconed" data-icon="undo" disabled>Undo</button>
     <button id="bMore" class="quiet">Get more suggestions</button>
 </section>
 
@@ -424,11 +430,12 @@ function preload(){
 /* swipe */
 const sw=$("swipe");let x0=null,y0=0,dx=0,dy=0;
 function redraw(){if(x0==null&&!leaving)draw()}
+const way=(x,y)=>Math.abs(x)>=Math.abs(y)?(x>0?"seen":x<0?"no":""):(y<0?"want":"unsure");
+const SHADE={seen:["40,170,90",".stamp.yes"],no:["210,60,50",".stamp.no"],want:["42,127,193",".stamp.want"],unsure:["214,158,46",".stamp.unsure"]};
 function tint(x,y=0){
-  const up=y<0&&-y>Math.abs(x), a=Math.min(Math.abs(up?y:x)/120,1);
-  sw.style.boxShadow=x||y?`inset 0 0 0 999px rgba(${up?"42,127,193":x>0?"40,170,90":"210,60,50"},${a*.3})`:"";
-  const show=(sel,on)=>{const e=sw.querySelector(sel);if(e)e.style.opacity=on?a:0};
-  show(".stamp.yes",!up&&x>0);show(".stamp.no",!up&&x<0);show(".stamp.want",up);
+  const w=way(x,y), a=Math.min(Math.max(Math.abs(x),Math.abs(y))/120,1);
+  sw.style.boxShadow=w?`inset 0 0 0 999px rgba(${SHADE[w][0]},${a*.3})`:"";
+  sw.querySelectorAll(".stamp").forEach(e=>e.style.opacity=w&&e.matches(SHADE[w][1])?a:0);
 }
 function draw(){
   const f=queue[0];sw.style.transition=sw.style.transform=sw.style.boxShadow="";sw.replaceChildren();
@@ -437,18 +444,17 @@ function draw(){
   const tags=el("div",null,"tags");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));
   sw.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute clamp director"));
   if(f.hook)sw.append(el("p",f.hook,"clamp hook"));
-  sw.append(tags,el("div","SEEN","stamp yes"),el("div","NOPE","stamp no"),el("div","TO WATCH","stamp want"));
+  sw.append(tags,el("div","SEEN","stamp yes"),el("div","NOPE","stamp no"),el("div","TO WATCH","stamp want"),el("div","UNSURE","stamp unsure"));
   preload();
 }
 function answer(status){
   if(!ready||leaving||!queue.length)return;
-  leaving=true;const dir={seen:1,no:-1}[status]||0;
-  sw.style.transition="transform .18s, opacity .18s";tint(dir*200,status==="want"?-200:0);
-  sw.style.transform=dir?`translateX(${dir*120}%) rotate(${dir*14}deg)`:status==="want"?"translateY(-110%)":"scale(.9)";
-  if(status==="unsure")sw.style.opacity=0;
+  leaving=true;const dir={seen:1,no:-1}[status]||0, lift={want:-1,unsure:1}[status]||0;
+  sw.style.transition="transform .18s";tint(dir*200,lift*200);
+  sw.style.transform=dir?`translateX(${dir*120}%) rotate(${dir*14}deg)`:`translateY(${lift*110}%)`;
   setTimeout(()=>{
     const f=queue.shift();history.push(f);put(clean({...f,status}));
-    leaving=false;sw.style.opacity="";$("bUndo").disabled=false;draw();
+    leaving=false;$("bUndo").disabled=false;draw();
     topUp();
   },180);
 }
@@ -459,15 +465,14 @@ $("bWant").onclick=()=>answer("want");
 /* refill by itself; the Claude-hosted copy waits for a first swipe */
 function topUp(){if(queue.length<8&&(useTmdb()||history.length))more(true)}
 sw.onpointerdown=e=>{if(leaving||!queue.length)return;x0=e.clientX;y0=e.clientY;dx=dy=0;sw.style.transition="";sw.setPointerCapture(e.pointerId)};
-sw.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;dy=Math.min(e.clientY-y0,0);sw.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/30}deg)`;tint(dx,dy)};
+sw.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;dy=e.clientY-y0;sw.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/30}deg)`;tint(dx,dy)};
 function release(cancel){
   if(x0==null)return;x0=null;
-  if(!cancel&&-dy>90&&-dy>Math.abs(dx))answer("want");
-  else if(!cancel&&Math.abs(dx)>90&&Math.abs(dx)>=-dy)answer(dx>0?"seen":"no");
+  if(!cancel&&Math.max(Math.abs(dx),Math.abs(dy))>90)answer(way(dx,dy));
   else{sw.style.transition="transform .2s";sw.style.transform="";tint(0)}
 }
 sw.onpointerup=()=>release();sw.onpointercancel=()=>release(true);
-addEventListener("keydown",e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(ranking){const r=RATINGS[+e.key-1];if(r)rate(r);return}if($("swipeView").hidden)return;if(e.key==="ArrowRight")answer("seen");if(e.key==="ArrowLeft")answer("no");if(e.key==="ArrowUp"){e.preventDefault();answer("want")}});
+addEventListener("keydown",e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(ranking){const r=RATINGS[+e.key-1];if(r)rate(r);return}if($("swipeView").hidden)return;if(e.key==="ArrowRight")answer("seen");if(e.key==="ArrowLeft")answer("no");if(e.key==="ArrowUp"){e.preventDefault();answer("want")}if(e.key==="ArrowDown"){e.preventDefault();answer("unsure")}});
 
 /* rank triage: only seen films without a rating */
 let ranking=false, rBusy=false;
@@ -619,6 +624,7 @@ function wantButtons(f,after){
 }
 function filmPage(){
   const f=films[current];if(!f)return;
+  $("title").textContent=f.title;
   const hero=el("div",null,"hero"), img=poster(f,"");hero.append(img);
   findPoster(f,filmPage);
   const redo=()=>{f.status==="no"?goBack():filmPage()};
