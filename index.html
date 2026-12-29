@@ -137,8 +137,10 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 <section id="filmView" hidden>
   <button id="bBack" class="iconed" data-icon="back">Back</button>
   <div id="detail"></div>
-  <h3 style="margin-top:18px">Similar films you've seen</h3>
-  <div id="similar" class="grid"></div>
+  <div id="similarBox">
+    <h3 style="margin-top:18px">Similar films you've seen</h3>
+    <div id="similar" class="grid"></div>
+  </div>
 </section>
 
 <section id="seenView" hidden>
@@ -545,7 +547,7 @@ function editor(f,after){
   const tags=el("div");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));
   const end=el("div",null,"row");
   if(f.status==="unsure")end.append(toggle("Yes, I've seen it",false,()=>{f.status="seen";put(f)},after));
-  end.append(toggle("Remove (not seen)",false,()=>{f.status="no";put(f)},after));
+  end.append(toggle("Delete",false,()=>{f.status="no";put(f)},after));
   return[tags,rateRow(f,after),ex,mine,end];
 }
 
@@ -631,6 +633,8 @@ function filmPage(){
   $("detail").replaceChildren(hero,el("h2",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),
     el("div",[f.status==="unsure"?"unsure":f.rating,...f.extra.map(x=>EMOJI[x])].filter(Boolean).join(" "),"stars"),
     ...(f.hook?[el("p",f.hook)]:[]),...(f.status==="want"?[wantButtons(f,redo),tagList(f)]:[editButton(),...(editing?editor(f,redo):[tagList(f)])]));
+  $("similarBox").hidden=fromView!=="exploreView";
+  if(fromView!=="exploreView")return;
   const others=seenFilms().filter(x=>idOf(x)!==current);
   const ranked=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0&&o.x.rating!=="bad")
     .sort((a,b)=>(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
