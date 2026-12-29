@@ -86,6 +86,7 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #swipe.open .tags{max-height:88px}
 .toggler{position:absolute;top:10px;right:10px;z-index:1;width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow)}
 .toggler .ic{display:block;margin:auto}
+.detailWrap{position:relative;margin-top:8px}.detailWrap .toggler{display:flex;top:0;right:0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -141,9 +142,11 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 <section id="filmView" hidden>
   <button id="bBack" class="iconed" data-icon="back">Back</button>
-  <div id="detail"></div>
+  <div class="detailWrap">
+    <div id="detail"></div>
+    <button id="bSimilar" class="toggler iconed" data-icon="plus" aria-label="Add similar films to Find" title="Add similar films to Find"></button>
+  </div>
   <div id="similarBox">
-    <div class="row"><button id="bSimilar" style="flex:1">Add more Find suggestions like this</button></div>
     <h3 style="margin-top:18px">Similar films you've seen</h3>
     <div id="similar" class="grid"></div>
   </div>
@@ -183,7 +186,7 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 const $=id=>document.getElementById(id);
 const RATINGS=["bad","meh","cool","fantastic"], EXTRA=["interesting","evergreen"];
 const EMOJI={interesting:"👀",evergreen:"☘️"};
-const ICONS={dots:"M5 12h.01M12 12h.01M19 12h.01",expand:"M12 11v6M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",close:"M6 15l6-6 6 6",bookmark:"M7 4h10v16l-5-4-5 4z",menu:"M4 7h16M4 12h16M4 17h16",undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",x:"M6 6l12 12M18 6 6 18",check:"M4 12.5l5 5L20 6.5",help:"M9 9a3 3 0 1 1 4.2 2.75c-.8.35-1.2 1-1.2 1.75v.5M12 18h.01",back:"M15 5l-7 7 7 7",skip:"M5 5l8 7-8 7zM19 5v14",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",spark:"M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",leaf:"M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"};
+const ICONS={plus:"M12 5v14M5 12h14",dots:"M5 12h.01M12 12h.01M19 12h.01",expand:"M12 11v6M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",close:"M6 15l6-6 6 6",bookmark:"M7 4h10v16l-5-4-5 4z",menu:"M4 7h16M4 12h16M4 17h16",undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",x:"M6 6l12 12M18 6 6 18",check:"M4 12.5l5 5L20 6.5",help:"M9 9a3 3 0 1 1 4.2 2.75c-.8.35-1.2 1-1.2 1.75v.5M12 18h.01",back:"M15 5l-7 7 7 7",skip:"M5 5l8 7-8 7zM19 5v14",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",spark:"M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",leaf:"M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"};
 function icon(name){const n="http://www.w3.org/2000/svg",g=document.createElementNS(n,"svg"),d=document.createElementNS(n,"path");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic");g.setAttribute("aria-hidden","true");d.setAttribute("d",ICONS[name]);g.append(d);return g}
 document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
 // title|year|director|genres|themes
@@ -691,7 +694,7 @@ function filmPage(){
     marks=el("div",[f.status==="unsure"?"unsure":f.rating,...f.extra.map(x=>EMOJI[x])].filter(Boolean).join(" "),"stars");
   $("detail").replaceChildren(hero,el("h2",f.title),meta,marks,...(f.hook?[el("p",f.hook)]:[]),
     ...(f.status==="want"?[wantButtons(f,redo),tagList(f)]:[editButton(),...(editing?editor(f,redo):[tagList(f)])]));
-  $("similarBox").hidden=fromView!=="exploreView";
+  $("similarBox").hidden=$("bSimilar").hidden=fromView!=="exploreView";
   if(fromView!=="exploreView")return;
   const others=seenFilms().filter(x=>idOf(x)!==current);
   const ranked=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0&&o.x.rating!=="bad")
