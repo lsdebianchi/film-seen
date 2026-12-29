@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Films I've Seen</title>
-<meta name="claude:search" content="A personal film database. Swipe cards to mark films seen or not seen, then rate, tag and filter them. Suggestions can be fetched or pasted in from a chat.">
+<title>My Films</title>
+<meta name="claude:search" content="A personal catalogue of films worth recommending. Swipe cards to keep, save to watch, skip or reject them, star the great ones, then explore them as a poster grid.">
 <style>
-:root{--bg:#f5f2ec;--card:#fff;--ink:#1d1b18;--mute:#756e62;--line:#e4ddcf;--yes:#1f8f55;--no:#c8432f;--gold:#b7791f;--shadow:0 8px 28px rgba(40,30,10,.10)}
-@media(prefers-color-scheme:dark){:root{--bg:#121110;--card:#1e1c19;--ink:#f0ebe1;--mute:#a49d8f;--line:#35312b;--yes:#55c68c;--no:#ee7763;--gold:#e2a84b;--shadow:0 8px 28px rgba(0,0,0,.45)}}
+:root{--bg:#f5f2ec;--card:#fff;--ink:#1d1b18;--mute:#756e62;--line:#e4ddcf;--yes:#1f8f55;--no:#c8432f;--gold:#b7791f;--blue:#2a7fc1;--shadow:0 8px 28px rgba(40,30,10,.10)}
+@media(prefers-color-scheme:dark){:root{--bg:#121110;--card:#1e1c19;--ink:#f0ebe1;--mute:#a49d8f;--line:#35312b;--yes:#55c68c;--no:#ee7763;--gold:#e2a84b;--blue:#6db3e8;--shadow:0 8px 28px rgba(0,0,0,.45)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0 auto;max-width:480px;padding:8px 10px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;overflow-x:hidden}
 button,input,textarea,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
@@ -15,79 +15,79 @@ button{cursor:pointer;touch-action:manipulation}button:active{transform:scale(.9
 button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 input,textarea,select{width:100%;font-size:16px}
 h3{margin:0 0 6px;font-size:16px}
-nav{display:flex;gap:4px;padding:4px;margin-bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:16px}
-nav button{flex:1;border:0;padding:8px;font-weight:600}
+.ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.iconed{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.row.nowrap{flex-wrap:nowrap}
 .mute{color:var(--mute);font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:var(--shadow)}
 .panel{margin-bottom:12px}
-#swipe{position:relative;display:flex;flex-direction:column;height:clamp(380px,calc(100vh - 154px),900px);height:clamp(380px,calc(100dvh - 154px),900px);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
-.art{flex:1;min-height:0;display:flex;justify-content:center;margin-bottom:8px}
-.art img,.art .blank{height:100%;aspect-ratio:2/3;max-width:100%;object-fit:cover;border-radius:12px;background:var(--line)}
-.art .blank{display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;font-weight:700;color:var(--mute)}
-.clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;flex:none}
-#swipe h2{margin:0;font-size:22px;line-height:1.2;-webkit-line-clamp:2}
-.director{-webkit-line-clamp:1}.hook{-webkit-line-clamp:3;margin:4px 0;font-size:14px}
-.tags{flex:none;max-height:56px;overflow:hidden}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:1px 9px;margin:2px;font-size:12px}
-.stamp{position:absolute;top:22px;padding:2px 14px;border:4px solid;border-radius:10px;font-size:30px;font-weight:800;opacity:0;background:var(--card)}
-.stamp.yes{left:18px;color:var(--yes);transform:rotate(-12deg)}.stamp.no{right:18px;color:var(--no);transform:rotate(12deg)}
-.acts{display:grid;grid-template-columns:56px 1fr 1fr 1fr;gap:8px;margin:10px 0}
-.acts button{padding:14px 4px;font-weight:600}
-.film{margin-bottom:8px;padding:10px;box-shadow:none}
-.head{display:flex;gap:10px;align-items:center}
-.thumb{flex:none;width:44px;height:66px;border-radius:6px;background:var(--line);object-fit:cover}
-.rate button{flex:1;padding:7px 4px;font-size:14px}
-.stars{color:var(--gold);font-weight:600}
-#msg{position:fixed;left:14px;right:14px;bottom:14px;max-width:452px;margin:0 auto;padding:10px 14px;border-radius:12px;background:var(--ink);color:var(--bg);text-align:center;z-index:5;pointer-events:none}
-#msg:empty{display:none}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin-top:10px}
-.tile{position:relative;padding:0;border:0;background:none;text-align:left;display:flex;flex-direction:column;gap:4px;min-width:0}
-.tile img,.tile .blank{width:100%;aspect-ratio:2/3;height:auto;object-fit:cover;border-radius:10px;background:var(--line)}
-.tile .blank{display:flex;align-items:center;justify-content:center;padding:6px;text-align:center;font-size:13px;font-weight:700;color:var(--mute);overflow:hidden}
-.tile span{font-size:12px;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.badge{position:absolute;top:5px;left:5px;padding:1px 7px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-style:normal;font-weight:700}
-.chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
-.hero img,.hero .blank{display:block;width:60%;margin:8px auto;aspect-ratio:2/3;object-fit:cover;border-radius:14px;background:var(--line)}
-.ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.iconed{display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.badge .ic{width:12px;height:12px;vertical-align:-2px;margin:0 1px}
-.mode{display:flex;gap:4px;margin-bottom:8px}.mode button{flex:1;padding:7px;border-radius:99px;font-size:14px;font-weight:600}
-#rank{position:relative;display:flex;flex-direction:column;height:clamp(320px,calc(100vh - 212px),900px);height:clamp(320px,calc(100dvh - 212px),900px);overflow:hidden;user-select:none;-webkit-user-select:none}
-#rank h2{margin:0;font-size:20px;line-height:1.2;-webkit-line-clamp:1}
-#rank .stamp{left:50%;transform:translateX(-50%) rotate(-6deg);white-space:nowrap}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid4 button{height:56px;padding:0 2px;font-weight:700;border-width:2px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 0}
-.emoji{height:44px;padding:0;line-height:1;font-size:26px;border-width:2px;filter:grayscale(1);opacity:.65}
-.emoji.on{filter:none;opacity:1;background:var(--card);border-color:var(--gold);box-shadow:inset 0 0 0 100px rgba(214,158,46,.22)}
-.small{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.small button{font-size:12px;padding:5px 10px;border-radius:99px}.small .ic{width:14px;height:14px}
-#rank,#swipe{padding:8px}#rank .art,#swipe .art{margin-bottom:6px}
-header{display:flex;align-items:center;gap:10px;margin-bottom:6px}header h1{margin:0;font-size:18px}header button{padding:6px 10px;font-size:14px}
-header #bMenu{padding:6px 8px;line-height:0}
+[hidden]{display:none!important}
+
+/* header and menu */
+header{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+header h1{margin:0;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button{padding:6px 10px;font-size:14px}header #bMenu{padding:6px 8px;line-height:0}
+#bAddTop{margin-left:auto;flex:none}
 .shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10}
 nav{position:fixed;top:0;bottom:0;left:0;width:min(78vw,300px);z-index:11;display:flex;flex-direction:column;gap:4px;padding:18px 12px;background:var(--card);box-shadow:var(--shadow);overflow-y:auto}
 nav strong{padding:0 12px 12px;font-size:22px}
 nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;font-weight:600}
 .sheet{position:fixed;left:0;right:0;top:12vh;max-width:440px;margin:0 auto;z-index:11;width:calc(100% - 28px)}
-.acts{grid-template-columns:48px 1fr 48px 48px 1fr;gap:7px}.acts button{min-height:48px;padding:8px 2px}
-.stamp.want{top:auto;bottom:30%;left:50%;transform:translateX(-50%);color:#2a7fc1;white-space:nowrap}
-#bAddTop{margin-left:auto}
-.quiet{display:block;margin:56px auto 0;border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline}
-.acts{grid-template-columns:1fr 52px 52px 1fr;margin:8px 0 6px}
-#bUndo{display:flex;margin:0 auto;padding:4px 14px;font-size:12px;border-radius:99px}#bUndo .ic{width:14px;height:14px}
-.stamp.unsure{bottom:auto;top:22px;left:50%;transform:translateX(-50%);color:var(--gold)}
-h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#msg{position:fixed;left:14px;right:14px;bottom:14px;max-width:452px;margin:0 auto;padding:10px 14px;border-radius:12px;background:var(--ink);color:var(--bg);text-align:center;z-index:12;pointer-events:none}
+#msg:empty{display:none}
+
+/* find */
+#swipe{position:relative;display:flex;flex-direction:column;padding:8px;height:clamp(380px,calc(100vh - 158px),900px);height:clamp(380px,calc(100dvh - 158px),900px);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.art{flex:1;min-height:0;display:flex;justify-content:center;margin-bottom:6px}
+.art img,.art .blank{height:100%;aspect-ratio:2/3;max-width:100%;object-fit:cover;border-radius:12px;background:var(--line)}
+.blank{display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-weight:700;color:var(--mute);overflow:hidden}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;flex:none}
+#swipe h2{margin:0;font-size:22px;line-height:1.2;-webkit-line-clamp:2}
+.director{-webkit-line-clamp:1}.hook{-webkit-line-clamp:8;margin:4px 0;font-size:14px}
+.tags{flex:none;max-height:88px;overflow:hidden}
 #swipe.open .art{flex:0 0 36%}
-#swipe.open .hook{-webkit-line-clamp:8}
-#swipe.open .tags{max-height:88px}
-.toggler{position:absolute;top:10px;right:10px;z-index:1;width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow)}
-.toggler .ic{display:block;margin:auto}
-.detailWrap{position:relative;margin-top:8px}.detailWrap .toggler{display:flex;top:0;right:0}
-.dots{position:absolute;top:10px;right:10px;z-index:2;width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow)}
-.dots .ic{display:block;margin:auto;stroke-width:3.5}
-.pop{position:absolute;top:56px;right:10px;z-index:2;display:flex;flex-direction:column;min-width:220px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
-.pop button{border:0;text-align:left;padding:12px}
-[hidden]{display:none!important}
+.round{width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center}
+#swipe .round{position:absolute;top:10px;right:10px;z-index:1}
+.stamp{position:absolute;padding:2px 14px;border:4px solid;border-radius:10px;font-size:28px;font-weight:800;opacity:0;background:var(--card);white-space:nowrap}
+.stamp.yes{left:18px;top:22px;color:var(--yes);transform:rotate(-12deg)}
+.stamp.dunno{right:18px;top:64px;color:var(--gold);transform:rotate(12deg)}
+.stamp.want{bottom:30%;left:50%;color:var(--blue);transform:translateX(-50%)}
+.stamp.no{top:22px;left:50%;color:var(--no);transform:translateX(-50%)}
+.marks{display:grid;grid-template-columns:1fr 64px 64px 1fr;gap:8px;margin-top:8px;align-items:center}
+.mark{height:46px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--mute)}
+.mark.great.on{background:var(--card);border-color:var(--gold);color:var(--gold);box-shadow:inset 0 0 0 100px rgba(214,158,46,.2)}
+.mark.great.on .ic{fill:currentColor}
+.mark.interesting.on{background:var(--card);border-color:var(--blue);color:var(--blue);box-shadow:inset 0 0 0 100px rgba(42,127,193,.2)}
+#bUndo{justify-self:start;font-size:12px;padding:5px 10px;border-radius:99px}#bUndo .ic{width:14px;height:14px}
+.legend{text-align:center;font-size:11px;color:var(--mute);margin-top:4px}
+.quiet{display:block;margin:56px auto 0;border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline}
+
+/* grids, list, film page */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 9px;margin-top:10px}
+.tile{position:relative;min-width:0}
+.tile .open{display:flex;flex-direction:column;gap:4px;width:100%;padding:0;border:0;background:none;text-align:left}
+.tile img,.tile .blank{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:var(--line);font-size:13px}
+.tile span{font-size:12px;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tile.wild img,.tile.wild .blank{outline:2px solid rgba(135,125,105,.45);outline-offset:3px}
+.badge{position:absolute;top:5px;left:5px;display:flex;gap:4px;padding:2px 6px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:700;pointer-events:none}
+.badge .ic{width:13px;height:13px}.badge .star{fill:#e2a84b;color:#e2a84b}
+.eye{width:32px;height:32px;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:rgba(255,255,255,.6)}
+.eye.on{background:#2a7fc1;color:#fff}
+.eye .ic{width:18px;height:18px}
+.tile .eye{position:absolute;top:4px;right:4px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
+.film{margin-bottom:8px;padding:10px;box-shadow:none}
+.head{display:flex;gap:10px;align-items:center}
+.thumbWrap{position:relative;flex:none;width:44px;height:66px}
+.thumb{width:44px;height:66px;border-radius:6px;background:var(--line);object-fit:cover;font-size:8px}
+.thumbWrap .eye{position:absolute;top:-4px;right:-6px;width:20px;height:20px;pointer-events:none}.thumbWrap .eye .ic{width:12px;height:12px}
+.flags{display:flex;gap:6px;align-items:center;color:var(--gold);font-weight:600;font-size:14px}.flags .ic{width:15px;height:15px}.flags .star{fill:currentColor}
+.detailWrap{position:relative;margin-top:8px}
+.hero img,.hero .blank{display:block;width:60%;margin:8px auto;aspect-ratio:2/3;object-fit:cover;border-radius:14px;background:var(--line)}
+.hero .blank{display:flex}
+.corner{position:absolute;top:0;right:0;display:flex;flex-direction:column;gap:8px}
+.corner .eye{width:40px;height:40px}
 </style>
 </head>
 <body>
@@ -99,32 +99,24 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   <button data-v="seenView">List</button>
   <button data-v="exploreView">Explore</button>
   <button data-v="watchView">To watch <span id="wanted"></span></button>
-  <button data-v="rankView">Add missing ranks <span id="missing"></span></button>
   <button data-v="moreView">Settings</button>
 </nav>
 <div id="addSheet" class="card sheet" hidden>
-  <h3>Add a film you've seen</h3>
+  <h3>Add a film</h3>
   <input id="aTitle" placeholder="Title"><div class="row"><input id="aYear" inputmode="numeric" placeholder="Year (optional)"></div>
-  <div class="row"><button id="bAdd" class="on" style="flex:1">Add as seen</button><button id="bCancel">Close</button></div>
+  <div class="row"><button id="bAdd" class="on" style="flex:1">Add to my films</button><button id="bCancel">Close</button></div>
 </div>
 <div id="msg" role="status"></div>
 
 <section id="swipeView">
-    <div id="swipe" class="card"></div>
-    <div class="acts">
-      <button id="bNo" class="iconed" data-icon="x" style="color:var(--no)">No</button><button id="bWant" class="iconed" data-icon="bookmark" aria-label="To watch" style="color:#2a7fc1"></button><button id="bMaybe" class="iconed" data-icon="help" aria-label="Unsure"></button><button id="bYes" class="iconed" data-icon="check" style="color:var(--yes)">Seen</button>
-    </div>
+  <div id="swipe" class="card"></div>
+  <div class="marks">
     <button id="bUndo" class="iconed" data-icon="undo" disabled>Undo</button>
-    <button id="bMore" class="quiet">Get more suggestions</button>
-</section>
-
-<section id="rankView" hidden>
-  <div id="rank" class="card"></div>
-  <div id="rankActs">
-    <div class="grid4" id="rankRate" style="margin-top:8px"></div>
-    <div class="pair" id="rankExtra"></div>
-    <div class="small"><button id="rUndo" class="iconed" data-icon="undo" disabled>Undo</button><span id="rLeft" class="mute"></span><button id="rSkip" class="iconed" data-icon="skip">Skip</button></div>
+    <button id="bGreat" class="mark great iconed" data-icon="star" aria-label="Great"></button>
+    <button id="bInteresting" class="mark interesting iconed" data-icon="bang" aria-label="Interesting"></button>
   </div>
+  <div class="legend">→ keep · ↑ to watch · ← dunno · ↓ reject</div>
+  <button id="bMore" class="quiet">Get more suggestions</button>
 </section>
 
 <section id="exploreView" hidden>
@@ -136,26 +128,24 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   <div id="grid" class="grid"></div>
 </section>
 
-<section id="watchView" hidden>
-  <div id="watch" class="grid"></div>
-</section>
+<section id="watchView" hidden><div id="watch" class="grid"></div></section>
 
 <section id="filmView" hidden>
   <button id="bBack" class="iconed" data-icon="back">Back</button>
   <div class="detailWrap">
     <div id="detail"></div>
-    <button id="bSimilar" class="toggler iconed" data-icon="plus" aria-label="Add similar films to Find" title="Add similar films to Find"></button>
+    <div class="corner">
+      <button id="bEye" class="eye" data-icon="eye" aria-label="To watch"></button>
+      <button id="bSimilar" class="round" data-icon="plus" aria-label="Add similar films to Find" title="Add similar films to Find"></button>
+    </div>
   </div>
-  <div id="similarBox">
-    <h3 style="margin-top:18px">Similar films you've seen</h3>
-    <div id="similar" class="grid"></div>
-  </div>
+  <div id="similarBox"><h3 style="margin-top:18px">Similar in your films</h3><div id="similar" class="grid"></div></div>
 </section>
 
 <section id="seenView" hidden>
   <div class="row"><button class="addOpen" style="flex:1">+ Add film</button></div>
   <input id="q" type="search" placeholder="Search title, director, theme…">
-  <div class="row nowrap"><select id="fRating"></select><select id="fTag"></select></div>
+  <div class="row nowrap"><select id="fState"></select><select id="fTag"></select></div>
   <p id="total" class="mute"></p>
   <div id="list"></div>
 </section>
@@ -184,11 +174,6 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 <script>
 const $=id=>document.getElementById(id);
-const RATINGS=["bad","meh","cool","fantastic"], EXTRA=["interesting","evergreen"];
-const EMOJI={interesting:"👀",evergreen:"☘️"};
-const ICONS={plus:"M12 5v14M5 12h14",dots:"M5 12h.01M12 12h.01M19 12h.01",expand:"M12 11v6M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",close:"M6 15l6-6 6 6",bookmark:"M7 4h10v16l-5-4-5 4z",menu:"M4 7h16M4 12h16M4 17h16",undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",x:"M6 6l12 12M18 6 6 18",check:"M4 12.5l5 5L20 6.5",help:"M9 9a3 3 0 1 1 4.2 2.75c-.8.35-1.2 1-1.2 1.75v.5M12 18h.01",back:"M15 5l-7 7 7 7",skip:"M5 5l8 7-8 7zM19 5v14",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",spark:"M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",leaf:"M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"};
-function icon(name){const n="http://www.w3.org/2000/svg",g=document.createElementNS(n,"svg"),d=document.createElementNS(n,"path");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic");g.setAttribute("aria-hidden","true");d.setAttribute("d",ICONS[name]);g.append(d);return g}
-document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
 // title|year|director|genres|themes
 const parse=text=>text.split("\n").map(l=>{const[title,year,director,g,t]=l.split("|");return{title,year:+year,director,genres:g.split(", "),themes:t.split(", ")}});
 const FAVS=[];
@@ -313,7 +298,10 @@ Casablanca|1942|Michael Curtiz|romance, drama|war, sacrifice
 Fight Club|1999|David Fincher|drama, thriller|identity
 Everything Everywhere All at Once|2022|Daniel Kwan, Daniel Scheinert|sci-fi, comedy|multiverse, family`);
 
-const films={}; let queue=[], history=[], inbox=[], store, sample=null, downloads=null, busy=false, ready=false, stale=false, leaving=false;
+/* ---------- basics ---------- */
+const VERSION=1;
+const films={};
+let queue=[], history=[], inbox=[], store, sample=null, downloads=null, busy=false, ready=false, stale=false, leaving=false;
 const norm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"");
 const idOf=f=>(norm(f.title)||"film")+"-"+(f.year||0);
 const known=f=>films[idOf(f)]||Object.values(films).some(x=>(f.tmdb&&x.tmdb===f.tmdb)||(norm(x.title)===norm(f.title)&&Math.abs((x.year||0)-(f.year||0))<=1));
@@ -323,10 +311,30 @@ let toast;
 function say(t,stay){clearTimeout(toast);$("msg").textContent=t;if(t&&!stay)toast=setTimeout(()=>$("msg").textContent="",4000)}
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 const strings=a=>Array.isArray(a)?a.map(String):[];
-function clean(f){return{title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,status:["seen","no","unsure","want"].includes(f.status)?f.status:"seen",rating:RATINGS.includes(f.rating)?f.rating:"",extra:strings(f.extra),mine:strings(f.mine),note:String(f.note||"")}}
-const card=f=>({...clean(f),status:""});
 
-/* storage: Claude database when hosted, localStorage otherwise */
+const ICONS={menu:"M4 7h16M4 12h16M4 17h16",undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",back:"M15 5l-7 7 7 7",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",plus:"M12 5v14M5 12h14",expand:"M12 11v6M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",close:"M6 15l6-6 6 6",
+  star:"M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z",bang:"M12 4v10M12 19.5h.01",eye:"M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"};
+function icon(name,cls){const n="http://www.w3.org/2000/svg",g=document.createElementNS(n,"svg"),d=document.createElementNS(n,"path");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic"+(cls?" "+cls:""));g.setAttribute("aria-hidden","true");d.setAttribute("d",ICONS[name]);g.append(d);return g}
+document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
+
+/* ---------- data format ----------
+   v1: status "yes" (accepted) | "dunno" | "no" (rejected), plus watch, great, interesting.
+   Records without a version are v0: status seen/no/unsure/want, rating, extra. */
+function upgrade(f){
+  if(f.v===VERSION)return f;
+  const status={seen:["bad","meh"].includes(f.rating)?"no":"yes",want:"yes",unsure:"dunno",no:"dunno"}[f.status]||"yes";
+  return{...f,v:VERSION,status,watch:f.status==="want",great:status==="yes"&&f.rating==="fantastic",interesting:strings(f.extra).includes("interesting")};
+}
+function clean(raw){
+  const f=upgrade(raw);
+  return{v:VERSION,title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,
+    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,mine:strings(f.mine),note:String(f.note||"")};
+}
+const card=f=>({...clean({...f,v:VERSION}),status:""});
+const accepted=()=>Object.values(films).filter(f=>f.status==="yes");
+const wanted=()=>accepted().filter(f=>f.watch);
+
+/* ---------- storage: Claude database when hosted, localStorage otherwise ---------- */
 const hosted=()=>!!window.claude?.use;
 async function openStore(){
   if(hosted()){
@@ -345,10 +353,10 @@ async function openStore(){
   return{load:async()=>Object.values(local.get("films",{})),save:flush,del:flush};
 }
 function persist(p){p.catch(e=>say("Could not save: "+(e.message||e.code)+". Export a backup and reload.",true))}
-function put(f){films[idOf(f)]=f;persist(store.save(f));}
-function drop(f){delete films[idOf(f)];persist(store.del(f));}
+function put(f){films[idOf(f)]=f;persist(store.save(f))}
+function drop(f){delete films[idOf(f)];persist(store.del(f))}
 
-/* TMDB */
+/* ---------- TMDB ---------- */
 const useTmdb=()=>!hosted()&&!!local.get("tmdbKey","");
 async function tmdb(path,params={}){
   const r=await fetch("https://api.themoviedb.org/3"+path+"?"+new URLSearchParams({api_key:local.get("tmdbKey",""),...params}));
@@ -366,9 +374,11 @@ async function details(id){
   return{title:m.title,year:yearOf(m),director:m.credits.crew.filter(c=>c.job==="Director").map(c=>c.name).join(", "),
     genres:m.genres.map(g=>g.name.toLowerCase()),themes:m.keywords.keywords.slice(0,8).map(k=>k.name),hook:m.overview,poster:posterUrl(m.poster_path),tmdb:m.id};
 }
+const freshMovie=m=>{const f={title:m.title,year:yearOf(m),tmdb:m.id};return !known(f)&&!queued(f)};
+const detailsAll=async list=>(await Promise.allSettled(list.map(m=>details(m.id)))).map(x=>x.value).filter(Boolean);
 
-/* ranking: every seen film votes; ratings only change how loud the vote is */
-const weight=f=>f.rating==="bad"?0:({meh:.6,cool:2,fantastic:3}[f.rating]??1.5)+(f.extra.includes("evergreen")?1:0);
+/* ---------- suggestions ---------- */
+const weight=f=>(f.great?3:f.watch?.8:1.5)+(f.interesting?.3:0);
 const recCache=new Map();
 async function recsFor(f){
   let id=f.tmdb;
@@ -376,37 +386,36 @@ async function recsFor(f){
   if(!recCache.has(id))recCache.set(id,(await tmdb(`/movie/${id}/recommendations`)).results);
   return recCache.get(id);
 }
+/* accepted films vote; great ones vote louder */
 async function fromTmdb(){
-  const seeds=Object.values(films).filter(f=>f.status==="seen"&&weight(f)>0)
-    .map(f=>({f,r:Math.random()**(1/weight(f))})).sort((a,b)=>b.r-a.r).slice(0,15).map(x=>x.f);
+  const seeds=accepted().map(f=>({f,r:Math.random()**(1/weight(f))})).sort((a,b)=>b.r-a.r).slice(0,15).map(x=>x.f);
   const lists=await Promise.allSettled(seeds.map(recsFor)), score=new Map();
-  lists.forEach((l,n)=>l.value?.forEach((m,i)=>{
-    const s=score.get(m.id)||{m,v:0};s.v+=weight(seeds[n])*(1-i/40);score.set(m.id,s)}));
-  const fresh=m=>{const f={title:m.title,year:yearOf(m),tmdb:m.id};return !known(f)&&!queued(f)};
-  // widely voted films are more likely to be ones you have already seen
-  const best=[...score.values()].filter(s=>fresh(s.m)).sort((a,b)=>b.v*Math.log10(b.m.vote_count+10)-a.v*Math.log10(a.m.vote_count+10)).slice(0,18).map(s=>s.m);
-  const popular=(await tmdb("/discover/movie",{sort_by:"vote_count.desc",page:1+Math.floor(Math.random()*15)})).results
-    .filter(m=>fresh(m)&&!best.some(b=>b.id===m.id)).slice(0,best.length?4:20);
-  return (await Promise.allSettled([...best,...popular].map(m=>details(m.id)))).map(x=>x.value).filter(Boolean);
+  lists.forEach((l,n)=>l.value?.forEach((m,i)=>{const s=score.get(m.id)||{m,v:0};s.v+=weight(seeds[n])*(1-i/40);score.set(m.id,s)}));
+  const rank=s=>s.v*((s.m.vote_average||6)/7)**2*Math.sqrt(Math.log10((s.m.vote_count||0)+10));
+  const best=[...score.values()].filter(s=>freshMovie(s.m)).sort((a,b)=>rank(b)-rank(a)).slice(0,18).map(s=>s.m);
+  const wild=(await tmdb("/discover/movie",{sort_by:"vote_average.desc","vote_count.gte":1500,page:1+Math.floor(Math.random()*15)})).results
+    .filter(m=>freshMovie(m)&&!best.some(b=>b.id===m.id)).slice(0,best.length?4:20);
+  return detailsAll([...best,...wild]);
 }
-async function fromClaude(){
-  const seen=Object.values(films).filter(f=>f.status==="seen"&&f.rating!=="bad").slice(-80).map(f=>f.title);
-  const judged=Object.values(films).concat(queue).map(f=>f.title).slice(-600);
-  const out=await sample.json(`Suggest 25 real feature films this person has plausibly SEEN but not yet logged.
-Seen: ${JSON.stringify(seen)}
-Never include any of these: ${JSON.stringify(judged)}
+async function askClaude(request){
+  const skip=Object.values(films).concat(queue).map(f=>f.title).slice(-600);
+  const out=await sample.json(`${request}
+Never include any of these: ${JSON.stringify(skip)}
 Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
   return Array.isArray(out)?out:[];
 }
+const fromClaude=()=>askClaude(`Suggest 25 real feature films this person would probably love.
+Films they value: ${JSON.stringify(accepted().slice(-80).map(f=>f.title+(f.great?" (great)":"")))}`);
 function addToQueue(list,front){
   const add=[];
   list.map(card).forEach(f=>{if(f.title&&!known(f)&&!queued(f)&&!add.some(x=>idOf(x)===idOf(f)))add.push(f)});
   queue=front?add.concat(queue):queue.concat(add);
   return add;
 }
+function keep(add){inbox=add.concat(inbox);local.set("inbox",inbox)}
 async function more(auto){
   if(busy||!ready)return;
-  if(!sample&&!useTmdb()){if(auto!==true)say(hosted()?"Suggestions are unavailable here.":"Add a TMDB key under More, or paste a list from Claude.");return}
+  if(!sample&&!useTmdb()){if(auto!==true)say(hosted()?"Suggestions are unavailable here.":"Add a TMDB key in Settings, or paste a list from Claude.");return}
   busy=true;$("bMore").disabled=true;$("bMore").textContent="Finding films…";
   try{
     const add=addToQueue(await(useTmdb()?fromTmdb():fromClaude()),auto!==true);
@@ -414,12 +423,11 @@ async function more(auto){
   }catch(e){say("Suggestions failed: "+(e.message||e.code))}
   busy=false;$("bMore").disabled=false;$("bMore").textContent="Get more suggestions";redraw();
 }
-
-/* new films to swipe, based on the one being viewed */
+function topUp(){if(queue.length<8&&(useTmdb()||history.length))more(true)}
 async function addSimilar(f){
   if(!f||!ready)return;
   if(!useTmdb()&&!sample){say(hosted()?"Suggestions are unavailable here.":"Add a TMDB key in Settings first.");return}
-  const b=$("bSimilar");b.disabled=true;say("Finding films like "+f.title+"…",true);
+  $("bSimilar").disabled=true;say("Finding films like "+f.title+"…",true);
   try{
     let list;
     if(useTmdb()){
@@ -427,29 +435,20 @@ async function addSimilar(f){
       if(!id)throw new Error("TMDB doesn't have this film");
       let res=(await tmdb(`/movie/${id}/recommendations`)).results;
       if(!res.length)res=(await tmdb(`/movie/${id}/similar`)).results;
-      const fresh=res.filter(m=>{const x={title:m.title,year:yearOf(m),tmdb:m.id};return !known(x)&&!queued(x)}).slice(0,12);
-      list=(await Promise.allSettled(fresh.map(m=>details(m.id)))).map(x=>x.value).filter(Boolean);
-    }else{
-      const skip=Object.values(films).concat(queue).map(x=>x.title).slice(-600);
-      const out=await sample.json(`Suggest 12 real feature films similar to "${f.title}" (${f.year}).
-Never include any of these: ${JSON.stringify(skip)}
-Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
-      list=Array.isArray(out)?out:[];
-    }
-    const add=addToQueue(list,true);
-    inbox=add.concat(inbox);local.set("inbox",inbox);
+      list=await detailsAll(res.filter(freshMovie).slice(0,12));
+    }else list=await askClaude(`Suggest 12 real feature films similar to "${f.title}" (${f.year}).`);
+    const add=addToQueue(list,true);keep(add);
     say(add.length?add.length+" films added to Find":"No new films like this one.");
   }catch(e){say("Suggestions failed: "+(e.message||e.code))}
-  b.disabled=false;
+  $("bSimilar").disabled=false;
 }
-$("bSimilar").onclick=()=>addSimilar(films[current]);
 
-/* posters */
+/* ---------- posters ---------- */
 const warmed=new Map(), looked=new Set();
 function warm(f){if(f.poster&&useTmdb()&&!warmed.has(f.poster)){const i=new Image();i.src=f.poster;warmed.set(f.poster,i)}}
 function poster(f,cls){
   if(!hosted()&&f.poster.startsWith("https://image.tmdb.org/")){const i=el("img",null,cls);i.src=f.poster;i.alt="";i.draggable=false;return i}
-  return el("div",cls?null:f.title,cls||"blank");
+  return el("div",f.title,"blank"+(cls?" "+cls:""));
 }
 async function findPoster(f,done){
   if(f.poster||!useTmdb()||looked.has(idOf(f)))return;
@@ -467,49 +466,53 @@ function preload(){
   queue.slice(0,6).forEach(f=>{warm(f);findPoster(f,()=>{warm(f);if(queue[0]===f)redraw()})});
 }
 
-/* swipe */
-const sw=$("swipe");let x0=null,y0=0,dx=0,dy=0;
+/* ---------- find ---------- */
+const sw=$("swipe");let x0=null,y0=0,dx=0,dy=0, openCard="", marks={id:"",great:false,interesting:false};
 function redraw(){if(x0==null&&!leaving)draw()}
-const way=(x,y)=>Math.abs(x)>=Math.abs(y)?(x>0?"seen":x<0?"no":""):(y<0?"want":"unsure");
-const SHADE={seen:["40,170,90",".stamp.yes"],no:["210,60,50",".stamp.no"],want:["42,127,193",".stamp.want"],unsure:["214,158,46",".stamp.unsure"]};
+/* right keep, left dunno, up to watch, down reject */
+const way=(x,y)=>Math.abs(x)>=Math.abs(y)?(x>0?"yes":x<0?"dunno":""):(y<0?"want":"no");
+const SHADE={yes:["40,170,90",".stamp.yes"],dunno:["214,158,46",".stamp.dunno"],want:["42,127,193",".stamp.want"],no:["210,60,50",".stamp.no"]};
 function tint(x,y=0){
   const w=way(x,y), a=Math.min(Math.max(Math.abs(x),Math.abs(y))/120,1);
   sw.style.boxShadow=w?`inset 0 0 0 999px rgba(${SHADE[w][0]},${a*.3})`:"";
   sw.querySelectorAll(".stamp").forEach(e=>e.style.opacity=w&&e.matches(SHADE[w][1])?a:0);
 }
-let openCard="";
+function marksFor(f){if(marks.id!==idOf(f))marks={id:idOf(f),great:false,interesting:false};return marks}
+function paintMarks(){
+  const f=queue[0];
+  for(const [id,key] of [["bGreat","great"],["bInteresting","interesting"]]){
+    const on=!!f&&marksFor(f)[key];$(id).classList.toggle("on",on);$(id).setAttribute("aria-pressed",on);$(id).disabled=!f;
+  }
+}
+["great","interesting"].forEach(key=>$(key==="great"?"bGreat":"bInteresting").onclick=()=>{const f=queue[0];if(!f||leaving)return;const m=marksFor(f);m[key]=!m[key];paintMarks()});
 function toggleCard(){const f=queue[0];if(!f||leaving)return;openCard=openCard===idOf(f)?"":idOf(f);draw()}
 function draw(){
   const f=queue[0];sw.style.transition=sw.style.transform=sw.style.boxShadow="";sw.replaceChildren();
-  const open=!!f&&openCard===idOf(f);sw.classList.toggle("open",open);
-  if(!f){sw.append(el("p",!ready?"Loading…":"Finding more films…","mute"));return}
+  const open=!!f&&openCard===idOf(f);sw.classList.toggle("open",open);paintMarks();
+  if(!f){sw.append(el("p",!ready?"Loading…":"No more cards yet. Get more suggestions below.","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
-  const tags=el("div",null,"tags");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));
   sw.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute clamp director"));
-  if(open&&f.hook)sw.append(el("p",f.hook,"clamp hook"));
-  const more=el("button",null,"toggler");more.append(icon(open?"close":"expand"));
-  more.setAttribute("aria-label",open?"Hide details":"Show details");more.setAttribute("aria-expanded",open);more.onclick=toggleCard;
-  if(open)sw.append(tags);
-  sw.append(more,el("div","SEEN","stamp yes"),el("div","NOPE","stamp no"),el("div","TO WATCH","stamp want"),el("div","UNSURE","stamp unsure"));
+  const more=el("button",null,"round");more.append(icon(open?"close":"expand"));
+  more.setAttribute("aria-label",open?"Hide details":"Show details");more.onclick=toggleCard;
+  if(open){const tags=el("div",null,"tags");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));if(f.hook)sw.append(el("p",f.hook,"clamp hook"));sw.append(tags)}
+  sw.append(more,el("div","KEEP","stamp yes"),el("div","DUNNO","stamp dunno"),el("div","TO WATCH","stamp want"),el("div","REJECT","stamp no"));
   preload();
 }
-function answer(status){
+const FLY={yes:[1,0],dunno:[-1,0],want:[0,-1],no:[0,1]};
+function answer(way){
   if(!ready||leaving||!queue.length)return;
-  leaving=true;const dir={seen:1,no:-1}[status]||0, lift={want:-1,unsure:1}[status]||0;
-  sw.style.transition="transform .18s";tint(dir*200,lift*200);
-  sw.style.transform=dir?`translateX(${dir*120}%) rotate(${dir*14}deg)`:`translateY(${lift*110}%)`;
+  leaving=true;const [h,v]=FLY[way];
+  sw.style.transition="transform .18s";tint(h*200,v*200);
+  sw.style.transform=h?`translateX(${h*120}%) rotate(${h*14}deg)`:`translateY(${v*110}%)`;
   setTimeout(()=>{
-    const f=queue.shift();history.push(f);put(clean({...f,status}));
-    leaving=false;$("bUndo").disabled=false;draw();
-    topUp();
+    const f=queue.shift(), m=marksFor(f), kept=way==="yes"||way==="want";
+    history.push({f,marks:m});
+    put(clean({...f,v:VERSION,status:kept?"yes":way,watch:way==="want",great:kept&&m.great,interesting:kept&&m.interesting}));
+    leaving=false;$("bUndo").disabled=false;draw();topUp();
   },180);
 }
-$("bYes").onclick=()=>answer("seen");$("bNo").onclick=()=>answer("no");$("bMaybe").onclick=()=>answer("unsure");
-$("bUndo").onclick=()=>{if(leaving)return;const f=history.pop();if(!f)return;drop(f);queue.unshift(f);$("bUndo").disabled=!history.length;draw()};
+$("bUndo").onclick=()=>{if(leaving)return;const last=history.pop();if(!last)return;drop(last.f);queue.unshift(last.f);marks=last.marks;$("bUndo").disabled=!history.length;draw()};
 $("bMore").onclick=()=>more();
-$("bWant").onclick=()=>answer("want");
-/* refill by itself; the Claude-hosted copy waits for a first swipe */
-function topUp(){if(queue.length<8&&(useTmdb()||history.length))more(true)}
 sw.onpointerdown=e=>{if(leaving||!queue.length||e.target.closest("button"))return;x0=e.clientX;y0=e.clientY;dx=dy=0;sw.style.transition="";sw.setPointerCapture(e.pointerId)};
 sw.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;dy=e.clientY-y0;sw.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/30}deg)`;tint(dx,dy)};
 function release(cancel){
@@ -519,114 +522,32 @@ function release(cancel){
   else{sw.style.transition="transform .2s";sw.style.transform="";tint(0)}
 }
 sw.onpointerup=()=>release();sw.onpointercancel=()=>release(true);
-addEventListener("keydown",e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(ranking){const r=RATINGS[+e.key-1];if(r)rate(r);return}if($("swipeView").hidden)return;if(e.key==="ArrowRight")answer("seen");if(e.key==="ArrowLeft")answer("no");if(e.key==="ArrowUp"){e.preventDefault();answer("want")}if(e.key==="ArrowDown"){e.preventDefault();answer("unsure")}});
+addEventListener("keydown",e=>{
+  if($("swipeView").hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const w={ArrowRight:"yes",ArrowLeft:"dunno",ArrowUp:"want",ArrowDown:"no"}[e.key];
+  if(w){e.preventDefault();answer(w)}
+});
 
-/* rank triage: only seen films without a rating */
-let ranking=false, rBusy=false, rankMenu=false;
-const skipped=[], rankUndo=[], rc=$("rank");
-const COLORS={bad:"#c8432f",meh:"#8a8375",cool:"#2a7fc1",fantastic:"#1f8f55"};
-function unranked(){
-  return seenFilms().filter(f=>!f.rating).sort((a,b)=>skipped.indexOf(idOf(a))-skipped.indexOf(idOf(b))||dice(a)-dice(b));
-}
-/* the three-dot button on the ranking card */
-function extraActions(f){
-  const dots=el("button",null,"dots");dots.setAttribute("aria-label","More actions");dots.setAttribute("aria-expanded",rankMenu);dots.append(icon("dots"));
-  dots.onclick=()=>{rankMenu=!rankMenu;drawRank()};
-  if(!rankMenu)return[dots];
-  const pop=el("div",null,"pop"), item=(label,fn)=>{const b=el("button",label);b.onclick=fn;pop.append(b)};
-  const move=status=>rankAct(x=>{x.status=status;put(x)});
-  item("Not seen",()=>move("no"));
-  item("Not seen, add to To watch",()=>move("want"));
-  item("Not sure I've seen it",()=>move("unsure"));
-  item("Add similar films to Find",()=>{rankMenu=false;drawRank();addSimilar(f)});
-  return[dots,pop];
-}
-rc.onclick=e=>{if(rankMenu&&!e.target.closest("button")){rankMenu=false;drawRank()}};
-function drawRank(){
-  const todo=unranked(),f=todo[0];
-  $("rLeft").textContent=todo.length?todo.length+" left":"";
-  rc.style.transition=rc.style.transform="";rc.replaceChildren();$("rankActs").hidden=!f&&!rankUndo.length;
-  $("rUndo").disabled=!rankUndo.length;$("rSkip").disabled=!f;
-  $("rankRate").replaceChildren(...RATINGS.map(r=>{const b=el("button",r);b.style.borderColor=b.style.color=COLORS[r];b.disabled=!f;b.onclick=()=>rate(r);return b}));
-  $("rankExtra").replaceChildren(...EXTRA.map(x=>{
-    const on=!!f&&f.extra.includes(x);
-    const b=toggle(EMOJI[x],on,()=>{f.extra=on?f.extra.filter(y=>y!==x):[...f.extra,x];put(f)},drawRank);
-    b.classList.add("emoji");b.title=x;b.setAttribute("aria-label",x);b.setAttribute("aria-pressed",on);b.disabled=!f;return b}));
-  if(!f){rc.append(el("p",ready?"Everything you've seen is ranked.":"Loading…","mute"));return}
-  const art=el("div",null,"art");art.append(poster(f));
-  rc.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute clamp director"),
-    ...extraActions(f));
-  todo.slice(0,6).forEach(x=>{warm(x);findPoster(x,()=>{warm(x);if(ranking&&!rBusy&&unranked()[0]===x)drawRank()})});
-}
-function rankAct(change,dx=0,dy=0){
-  const f=unranked()[0];if(!f||rBusy)return;rBusy=true;
-  rc.style.transition="transform .15s";rc.style.transform=`translate(${dx}%,${dy}%)`;
-  rankMenu=false;
-  setTimeout(()=>{rankUndo.push({id:idOf(f),old:{...f},skips:[...skipped]});change(f);rBusy=false;drawRank()},150);
-}
-const FLY={bad:[-120,0],meh:[0,110],cool:[0,-110],fantastic:[120,0]};
-function rate(r){rankAct(f=>{f.rating=r;put(f)},...FLY[r])}
-$("rSkip").onclick=()=>rankAct(f=>{const id=idOf(f),i=skipped.indexOf(id);if(i>=0)skipped.splice(i,1);skipped.push(id)});
-$("rUndo").onclick=()=>{if(rBusy)return;const u=rankUndo.pop();if(!u)return;put(u.old);skipped.splice(0,skipped.length,...u.skips);drawRank()};
-/* seen list */
+/* ---------- shared pieces ---------- */
 function options(sel,first,values){const v=sel.value;sel.replaceChildren(new Option(first,""),...values.map(x=>new Option(x,x)));sel.value=values.includes(v)?v:""}
-const allTags=f=>[...f.genres,...f.themes,...f.extra,...f.mine];
-function list(){
-  const seen=Object.values(films).filter(f=>f.status==="seen"||f.status==="unsure");
-  options($("fRating"),"Any rating",["unrated",...RATINGS,"unsure"]);
-  options($("fTag"),"Any tag",[...new Set(seen.flatMap(allTags))].sort());
-  const q=$("q").value.toLowerCase(),r=$("fRating").value,t=$("fTag").value;
-  const rows=seen.filter(f=>(r==="unsure"?f.status==="unsure":!r||(f.status==="seen"&&(r==="unrated"?!f.rating:f.rating===r)))
-    &&(!t||allTags(f).includes(t))&&(!q||[f.title,f.director,f.year,...allTags(f)].join(" ").toLowerCase().includes(q)))
-    .sort((a,b)=>a.title.localeCompare(b.title));
-  const left=seen.filter(f=>f.status==="seen"&&!f.rating).length;
-  $("total").textContent=rows.length+" shown · "+left+" still to rate";
-  $("list").replaceChildren(...rows.map(row));
-  if(!rows.length)$("list").append(el("p","No films match.","mute"));
-}
-function row(f){
-  const id=idOf(f),d=el("div",null,"card film"),head=el("div",null,"head"),text=el("div");
-  let img=poster(f,"thumb");
-  findPoster(f,()=>{const n=poster(f,"thumb");img.replaceWith(n);img=n});
-  if(img.tagName==="IMG")img.loading="lazy";
-  const sub=el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute");
-  const marks=el("div",[f.status==="unsure"?"unsure":f.rating,...f.extra].filter(Boolean).join(" · "),"stars");
-  text.append(el("strong",f.title),sub,marks);head.append(img,text);
-  head.onclick=()=>openFilm(id);d.append(head);
-  return d;
-}
 function toggle(label,on,fn,after){const b=el("button",label,on?"on":"");b.onclick=()=>{fn();after()};return b}
-function rateRow(f,after){
-  const rate=el("div",null,"row nowrap rate");
-  RATINGS.forEach(x=>rate.append(toggle(x,f.rating===x,()=>{f.status="seen";f.rating=f.rating===x?"":x;put(f)},after)));
-  return rate;
-}
-function editor(f,after){
-  const ex=el("div",null,"row rate");EXTRA.forEach(x=>ex.append(toggle(EMOJI[x]+" "+x,f.extra.includes(x),()=>{f.extra=f.extra.includes(x)?f.extra.filter(y=>y!==x):[...f.extra,x];put(f)},after)));
-  const mine=el("input");mine.placeholder="My tags, comma separated";mine.value=f.mine.join(", ");
-  mine.onchange=()=>{f.mine=mine.value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);put(f)};
-  const tags=el("div");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));
-  const end=el("div",null,"row");
-  if(f.status==="unsure")end.append(toggle("Yes, I've seen it",false,()=>{f.status="seen";put(f)},after));
-  end.append(toggle("Delete",false,()=>{f.status="no";put(f)},after));
-  return[tags,rateRow(f,after),ex,mine,end];
-}
-
-/* to watch */
-const wanted=()=>Object.values(films).filter(f=>f.status==="want");
-function watchList(){
-  const rows=wanted().sort((a,b)=>a.title.localeCompare(b.title));
-  $("watch").replaceChildren(...rows.map(f=>tile({f,wild:false})));
-  if(!rows.length)$("watch").append(el("p","Nothing yet. Swipe a card up on Find.","mute"));
-}
-
-/* explore */
-let seed=Math.random(), current=null, pushed=0, backTo=0, enriching=false;
-const boosted=new Set(), stack=[];
 const ALIAS={"science fiction":"sci-fi","animated":"animation"};
-const tagsOf=f=>[...new Set(allTags(f).map(t=>ALIAS[t.toLowerCase()]||t.toLowerCase()))];
-const quality=f=>({fantastic:4,cool:3,meh:1,bad:0}[f.rating]??2)+(f.extra.includes("evergreen")?1:0)+(f.extra.includes("interesting")?.5:0);
-const seenFilms=()=>Object.values(films).filter(f=>f.status==="seen");
+const baseTags=f=>[...new Set([...f.genres,...f.themes,...f.mine].map(t=>ALIAS[t.toLowerCase()]||t.toLowerCase()))];
+const tagsOf=f=>[...(f.great?["great"]:[]),...(f.interesting?["interesting"]:[]),...(f.watch?["to watch"]:[]),...baseTags(f)];
+function markIcons(f,cls){
+  const box=el("div",null,cls);
+  if(f.great)box.append(icon("star","star"));if(f.interesting)box.append(icon("bang"));
+  return box;
+}
+function eyeButton(f,after){
+  const b=el("button",null,"eye"+(f.watch?" on":""));b.append(icon("eye"));
+  b.setAttribute("aria-label","To watch");b.setAttribute("aria-pressed",f.watch);
+  b.onclick=()=>{f.watch=!f.watch;put(f);say(f.watch?"Added to To watch":"Removed from To watch");after()};
+  return b;
+}
+
+/* ---------- explore and to watch ---------- */
+let seed=Math.random();const boosted=new Set();
 function dice(f){let h=2166136261;for(const c of idOf(f)+seed)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
 /* ranked order, with every nth place given to a random film from the pool */
 function mix(ranked,pool,n){
@@ -643,83 +564,45 @@ function mix(ranked,pool,n){
 }
 const watcher=window.IntersectionObserver&&new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){watcher.unobserve(e.target);e.target.load()}}),{rootMargin:"300px"});
 function tile({f,wild}){
-  const t=el("button",null,"tile");let img=poster(f,"");
+  const t=el("div",null,"tile"+(wild?" wild":"")), open=el("button",null,"open");let img=poster(f);
   if(img.tagName==="IMG")img.loading="lazy";
-  t.append(img,el("span",f.title));
-  const marks=[f.rating,...f.extra.map(x=>EMOJI[x])].filter(Boolean).join(" ");
-  if(wild||marks){const b=el("i",null,"badge");if(wild)b.append(icon("shuffle")," random");else b.append(marks);t.append(b)}
-  t.onclick=()=>openFilm(idOf(f));
-  t.load=()=>findPoster(f,()=>{const n=poster(f,"");img.replaceWith(n);img=n});
+  open.append(img,el("span",f.title));open.onclick=()=>openFilm(idOf(f));
+  // redraw only this eye, so the grid does not jump
+  let eye;const redo=()=>{const n=eyeButton(f,redo);eye.replaceWith(n);eye=n};eye=eyeButton(f,redo);
+  t.append(open,eye);
+  if(f.great||f.interesting)t.append(markIcons(f,"badge"));
+  t.load=()=>findPoster(f,()=>{const n=poster(f);img.replaceWith(n);img=n});
   if(watcher)watcher.observe(t);
   return t;
 }
+const quality=f=>(f.great?4:2)+(f.interesting?.5:0)-(f.watch?.5:0);
 function explore(){
-  const all=seenFilms(), counts={};
+  const all=accepted(), counts={};
   all.forEach(f=>tagsOf(f).forEach(t=>counts[t]=(counts[t]||0)+1));
-  const common=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b));
-  const chips=[...boosted,...common.filter(t=>!boosted.has(t))].slice(0,Math.max(14,boosted.size));
+  const flags=["great","interesting","to watch"].filter(t=>counts[t]);
+  const common=Object.keys(counts).filter(t=>!flags.includes(t)).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b));
+  const chips=[...new Set([...boosted,...flags,...common])].slice(0,Math.max(16,boosted.size));
   $("chips").replaceChildren(...chips.map(t=>toggle(t,boosted.has(t),()=>boosted.has(t)?boosted.delete(t):boosted.add(t),explore)));
   options($("xTag"),"Prioritise another tag…",Object.keys(counts).sort());
   const words=$("xq").value.toLowerCase().split(/\s+/).filter(Boolean);
-  const hay=f=>[f.title,f.director,f.year,f.year?Math.floor(f.year/10)*10+"s":"",f.hook,...tagsOf(f),...allTags(f)].join(" ").toLowerCase();
+  const hay=f=>[f.title,f.director,f.year,f.year?Math.floor(f.year/10)*10+"s":"",f.hook,...tagsOf(f),...f.genres].join(" ").toLowerCase();
   const found=all.filter(f=>{const h=hay(f);return words.every(w=>h.includes(w))});
   const hits=f=>tagsOf(f).filter(t=>boosted.has(t)).length;
   const ranked=[...found].sort((a,b)=>hits(b)-hits(a)||quality(b)-quality(a)||dice(a)-dice(b));
-  $("xTotal").textContent=found.length+" seen films";
-  $("grid").replaceChildren(...mix(ranked,found.filter(f=>f.rating!=="bad"),15).map(tile));
-  if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Swipe some films as seen first.","mute"));
+  $("xTotal").textContent=found.length+" films";
+  $("grid").replaceChildren(...mix(ranked,found,15).map(x=>tile({f:x.f})));
+  if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Keep some films on Find first.","mute"));
 }
-function similarity(a,b){
-  const at=new Set(tagsOf(a)), dirs=new Set(a.director.split(", ").filter(Boolean));
-  const genres=new Set(a.genres.map(g=>ALIAS[g]||g));
-  let n=tagsOf(b).reduce((sum,t)=>sum+(at.has(t)?(genres.has(t)?1.5:3):0),0);
-  if(b.director.split(", ").some(d=>dirs.has(d)))n+=4;
-  if(n&&a.year&&Math.abs(a.year-b.year)<=5)n+=.5;
-  return n;
+function watchList(){
+  const rows=wanted().sort((a,b)=>a.title.localeCompare(b.title));
+  $("watch").replaceChildren(...rows.map(f=>tile({f,wild:false})));
+  if(!rows.length)$("watch").append(el("p","Nothing yet. Swipe a card up on Find.","mute"));
 }
-let editing=false, fromView="exploreView";
-function tagList(f){const t=el("div");[...f.genres,...f.themes,...f.mine].forEach(x=>t.append(el("span",x,"tag")));return t}
-function editButton(){const b=el("button",editing?"Done":"Edit",editing?"on":"");b.style.margin="8px 0";b.onclick=()=>{editing=!editing;filmPage()};return b}
-function wantButtons(f,after){
-  const row=el("div",null,"row");
-  row.append(toggle("I've seen it",false,()=>{f.status="seen";put(f)},after),toggle("Remove from To watch",false,()=>{f.status="no";put(f)},after));
-  return row;
-}
-function filmPage(){
-  const f=films[current];if(!f)return;
-  $("title").textContent=f.title;
-  const hero=el("div",null,"hero"), img=poster(f,"");hero.append(img);
-  findPoster(f,filmPage);
-  const redo=()=>{f.status==="no"?goBack():filmPage()};
-  const meta=el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),
-    marks=el("div",[f.status==="unsure"?"unsure":f.rating,...f.extra.map(x=>EMOJI[x])].filter(Boolean).join(" "),"stars");
-  $("detail").replaceChildren(hero,el("h2",f.title),meta,marks,...(f.hook?[el("p",f.hook)]:[]),
-    ...(f.status==="want"?[wantButtons(f,redo),tagList(f)]:[editButton(),...(editing?editor(f,redo):[tagList(f)])]));
-  $("similarBox").hidden=$("bSimilar").hidden=fromView!=="exploreView";
-  if(fromView!=="exploreView")return;
-  const others=seenFilms().filter(x=>idOf(x)!==current);
-  const ranked=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0&&o.x.rating!=="bad")
-    .sort((a,b)=>(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
-  $("similar").replaceChildren(...mix(ranked,others.filter(x=>x.rating!=="bad"),7).map(tile));
-  if(!ranked.length)$("similar").append(el("p","Nothing similar yet.","mute"));
-}
-function openFilm(id){
-  if($("filmView").hidden){backTo=window.scrollY;fromView=["seenView","watchView"].find(v=>!$(v).hidden)||"exploreView"}else stack.push(current);
-  editing=false;
-  current=id;
-  try{window.history.pushState({film:1},"");pushed++}catch{}
-  show("filmView");
-}
-function goBack(){
-  editing=false;if(stack.length){current=stack.pop();show("filmView")}
-  else{current=null;show(fromView);scrollTo(0,backTo)}
-}
-$("bBack").onclick=()=>{if(pushed)window.history.back();else goBack()};
-addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden)goBack()});
-/* fill in director, keywords and summary for films that only have the short tags */
+/* fill in director, keywords and synopsis for films that only have short tags */
+let enriching=false;
 async function enrich(){
   if(enriching||!useTmdb())return;enriching=true;
-  for(const f of seenFilms().filter(f=>!f.hook)){
+  for(const f of accepted().filter(f=>!f.hook)){
     try{
       const hit=f.tmdb?{id:f.tmdb}:await search(f);if(!hit)continue;
       const d=await details(hit.id), rec=films[idOf(f)];if(!rec)continue;
@@ -733,33 +616,120 @@ async function enrich(){
 $("xq").oninput=explore;
 $("xTag").onchange=()=>{if($("xTag").value)boosted.add($("xTag").value);$("xTag").value="";explore()};
 $("xShuffle").onclick=()=>{seed=Math.random();explore()};
-$("q").oninput=$("fRating").onchange=$("fTag").onchange=list;
+
+/* ---------- film page ---------- */
+let current=null, editing=false, pushed=0, backTo=0, fromView="exploreView";const stack=[];
+function similarity(a,b){
+  const at=new Set(baseTags(a)), dirs=new Set(a.director.split(", ").filter(Boolean));
+  const genres=new Set(a.genres.map(g=>ALIAS[g]||g));
+  let n=baseTags(b).reduce((sum,t)=>sum+(at.has(t)?(genres.has(t)?1.5:3):0),0);
+  if(b.director.split(", ").some(d=>dirs.has(d)))n+=4;
+  if(n&&a.year&&Math.abs(a.year-b.year)<=5)n+=.5;
+  return n;
+}
+const STATE={yes:"Accepted",dunno:"Dunno",no:"Rejected"};
+function tagList(f){const t=el("div");[...f.genres,...f.themes,...f.mine].forEach(x=>t.append(el("span",x,"tag")));return t}
+function editor(f){
+  const flags=el("div",null,"row");
+  if(f.status==="yes")for(const [key,name,label] of [["great","star","Great"],["interesting","bang","Interesting"],["watch","eye","To watch"]]){
+    const b=toggle(label,f[key],()=>{f[key]=!f[key];put(f)},filmPage);b.classList.add("iconed");b.prepend(icon(name));flags.append(b);
+  }
+  const state=el("div",null,"row nowrap");
+  for(const [s,label] of [["yes","Accept"],["dunno","Dunno"],["no","Reject"]]){
+    const b=toggle(label,f.status===s,()=>{f.status=s;if(s!=="yes")f.watch=f.great=f.interesting=false;put(f)},filmPage);b.style.flex=1;state.append(b);
+  }
+  const mine=el("input");mine.placeholder="My tags, comma separated";mine.value=f.mine.join(", ");
+  mine.onchange=()=>{f.mine=mine.value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);put(f)};
+  return[state,flags,mine,tagList(f)];
+}
+function filmPage(){
+  const f=films[current];if(!f)return;
+  $("title").textContent=f.title;
+  const hero=el("div",null,"hero");hero.append(poster(f));
+  findPoster(f,filmPage);
+  const marksRow=markIcons(f,"flags");marksRow.prepend(f.status==="yes"?(f.watch?"To watch":""):STATE[f.status]);
+  const edit=toggle(editing?"Done":"Edit",editing,()=>{editing=!editing},filmPage);edit.style.margin="8px 0";
+  $("detail").replaceChildren(hero,el("h2",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),marksRow,
+    ...(f.hook?[el("p",f.hook)]:[]),edit,...(editing?editor(f):[tagList(f)]));
+  const exploring=fromView==="exploreView";
+  $("bEye").hidden=f.status!=="yes";$("bEye").classList.toggle("on",f.watch);$("bEye").setAttribute("aria-pressed",f.watch);
+  $("similarBox").hidden=$("bSimilar").hidden=!exploring;
+  if(!exploring)return;
+  const others=accepted().filter(x=>idOf(x)!==current);
+  const ranked=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0)
+    .sort((a,b)=>(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
+  $("similar").replaceChildren(...mix(ranked,others,7).map(tile));
+  if(!ranked.length)$("similar").append(el("p","Nothing similar yet.","mute"));
+}
+$("bEye").onclick=()=>{const f=films[current];if(!f)return;f.watch=!f.watch;put(f);say(f.watch?"Added to To watch":"Removed from To watch");filmPage()};
+$("bSimilar").onclick=()=>addSimilar(films[current]);
+function openFilm(id){
+  if($("filmView").hidden){backTo=window.scrollY;fromView=["seenView","watchView"].find(v=>!$(v).hidden)||"exploreView"}else stack.push(current);
+  current=id;editing=false;
+  try{window.history.pushState({film:1},"");pushed++}catch{}
+  show("filmView");
+}
+function goBack(){
+  editing=false;
+  if(stack.length){current=stack.pop();show("filmView")}
+  else{current=null;show(fromView);scrollTo(0,backTo)}
+}
+$("bBack").onclick=()=>{if(pushed)window.history.back();else goBack()};
+addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden)goBack()});
+
+/* ---------- list ---------- */
+const FILTERS={"great":f=>f.status==="yes"&&f.great,"interesting":f=>f.status==="yes"&&f.interesting,"to watch":f=>f.status==="yes"&&f.watch,"dunno":f=>f.status==="dunno","rejected":f=>f.status==="no"};
+function list(){
+  options($("fState"),"All accepted",Object.keys(FILTERS));
+  options($("fTag"),"Any tag",[...new Set(Object.values(films).flatMap(baseTags))].sort());
+  const q=$("q").value.toLowerCase(),match=FILTERS[$("fState").value]||(f=>f.status==="yes"),t=$("fTag").value;
+  const rows=Object.values(films).filter(f=>match(f)&&(!t||baseTags(f).includes(t))&&(!q||[f.title,f.director,f.year,...baseTags(f)].join(" ").toLowerCase().includes(q)))
+    .sort((a,b)=>a.title.localeCompare(b.title));
+  $("total").textContent=rows.length+" films";
+  $("list").replaceChildren(...rows.map(row));
+  if(!rows.length)$("list").append(el("p","No films match.","mute"));
+}
+function row(f){
+  const d=el("div",null,"card film"),head=el("div",null,"head"),text=el("div"),wrap=el("div",null,"thumbWrap");
+  let img=poster(f,"thumb");if(img.tagName==="IMG")img.loading="lazy";
+  findPoster(f,()=>{const n=poster(f,"thumb");img.replaceWith(n);img=n});
+  wrap.append(img);
+  if(f.watch){const e=el("span",null,"eye on");e.append(icon("eye"));wrap.append(e)}
+  text.append(el("strong",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),markIcons(f,"flags"));
+  head.append(wrap,text);head.onclick=()=>openFilm(idOf(f));d.append(head);return d;
+}
+$("q").oninput=$("fState").onchange=$("fTag").onchange=list;
+
+/* ---------- navigation ---------- */
 function menu(open){
-  if(open){$("missing").textContent="("+unranked().length+" missing)";$("wanted").textContent="("+wanted().length+")"}
+  if(open)$("wanted").textContent="("+wanted().length+")";
   $("menu").hidden=$("shade").hidden=!open;if(open)$("addSheet").hidden=true;
 }
+const TITLES={swipeView:"Find",seenView:"List",watchView:"To watch",exploreView:"Explore",moreView:"Settings"};
+function show(view){
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
+  document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
+  $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";menu(false);say("");
+  if(view==="swipeView")redraw();if(view==="seenView")list();if(view==="watchView")watchList();
+  if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();
+  scrollTo(0,0);
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;show(b.dataset.v)});
 $("bMenu").onclick=()=>menu(true);
 document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{$("addSheet").hidden=$("shade").hidden=false;$("aTitle").focus()});
 $("shade").onclick=$("bCancel").onclick=()=>{menu(false);$("addSheet").hidden=true};
-function show(view){
-  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
-  $("title").textContent={swipeView:"Find",seenView:"List",watchView:"To watch",exploreView:"Explore",rankView:"Missing ranks",moreView:"Settings",filmView:"Film"}[view];menu(false);
-  document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
-  ranking=view==="rankView";if(ranking)drawRank();if(view==="swipeView")redraw();if(view==="seenView")list();if(view==="watchView")watchList();$("bAddTop").hidden=view!=="swipeView";if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();say("");scrollTo(0,0);
-}
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;show(b.dataset.v)});
 
-/* Claude by copy and paste */
+/* ---------- settings ---------- */
 function buildPrompt(){
   const all=Object.values(films), line=f=>`${f.title} (${f.year||"?"})`;
-  const seen=all.filter(f=>f.status==="seen").map(f=>{const m=[f.rating,...f.extra,...f.mine].filter(Boolean).join(", ");return line(f)+(m?" ["+m+"]":"")});
-  const skip=all.filter(f=>f.status!=="seen").concat(queue).map(line);
+  const liked=accepted().map(f=>{const m=[f.great&&"great",f.interesting&&"interesting",f.watch&&"want to watch",...f.mine].filter(Boolean).join(", ");return line(f)+(m?" ["+m+"]":"")});
+  const skip=all.filter(f=>f.status!=="yes").concat(queue).map(line);
   const wish=$("mood").value.trim();
-  return `I'm logging films I've already watched. From my list, suggest 30 more films I have probably ALSO seen but not logged yet. Mix close matches with a few well-known surprises.${wish?"\nMy wish for this batch: "+wish:""}
+  return `I keep a catalogue of films worth recommending. From my list, suggest 30 more films I would probably love. Mix close matches with a few surprises.${wish?"\nMy wish for this batch: "+wish:""}
 Reply with a code block only, one film per line, exactly as: Title (Year)
 
-SEEN (with my marks, if any):
-${seen.join("\n")}
+MY FILMS (with my marks, if any):
+${liked.join("\n")}
 
 DO NOT SUGGEST:
 ${skip.join("; ")}`;
@@ -780,14 +750,11 @@ $("bPaste").onclick=async()=>{
     if(useTmdb()){try{const hit=await search(f);if(hit)film=await details(hit.id)}catch{}}
     full.push(film);
   }
-  const add=addToQueue(full,true);
-  inbox=add.concat(inbox);local.set("inbox",inbox);
+  const add=addToQueue(full,true);keep(add);
   $("bPaste").disabled=false;$("reply").value="";
-  if(add.length){show("swipeView");redraw()}
+  if(add.length)show("swipeView");
   say(add.length+" added, "+(found.length-add.length)+" already logged or queued.");
 };
-
-/* add and backup */
 $("bAdd").onclick=async()=>{
   const title=$("aTitle").value.trim(),year=+$("aYear").value||0;if(!ready||!title)return;
   let f={title,year};say("Adding…",true);$("bAdd").disabled=true;
@@ -795,7 +762,7 @@ $("bAdd").onclick=async()=>{
     if(sample){const got=await sample.json(`Identify the film "${title}" ${year||""}. Reply with only JSON: {"title":"","year":0,"director":"","genres":[],"themes":[]}. If unsure which film it is, reply {}.`);if(got?.title)f=got}
     else if(useTmdb()){const hit=await search(f);if(hit)f=await details(hit.id)}
   }catch{}
-  const c=clean({...f,status:"seen"}),old=films[idOf(c)];put(old?{...old,status:"seen"}:c);
+  const c=clean({...f,v:VERSION,status:"yes"}),old=films[idOf(c)];put(old?{...old,status:"yes"}:c);
   queue=queue.filter(x=>!known(x));redraw();if(!$("seenView").hidden)list();
   say("Added "+c.title+(c.year?" ("+c.year+")":""));$("aTitle").value=$("aYear").value="";$("bAdd").disabled=false;
 };
@@ -807,8 +774,9 @@ async function exportFile(filename,data){
 $("bJson").onclick=()=>exportFile("films.json",JSON.stringify(Object.values(films),null,1));
 $("bCsv").onclick=()=>{
   const cell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
-  const rows=Object.values(films).filter(f=>f.status==="seen").map(f=>[f.title,f.year,f.director,f.rating,[...f.extra,...f.mine].join("; "),f.genres.join("; "),f.themes.join("; ")].map(cell).join(","));
-  exportFile("films.csv",["Title,Year,Director,MyRating,MyTags,Genres,Themes",...rows].join("\n"));
+  const yes=v=>v?"yes":"";
+  const rows=accepted().map(f=>[f.title,f.year,f.director,yes(f.great),yes(f.interesting),yes(f.watch),f.mine.join("; "),f.genres.join("; "),f.themes.join("; ")].map(cell).join(","));
+  exportFile("films.csv",["Title,Year,Director,Great,Interesting,ToWatch,MyTags,Genres,Themes",...rows].join("\n"));
 };
 $("file").onchange=async e=>{
   if(!ready)return;
@@ -820,12 +788,15 @@ $("file").onchange=async e=>{
 };
 $("bKey").onclick=()=>{local.set("tmdbKey",$("key").value.trim());looked.clear();say("Key saved.");redraw();preload()};
 
+/* ---------- start ---------- */
 draw();
 (async()=>{
   try{
     store=await openStore();
-    (await store.load()).forEach(x=>{const f=clean(x);films[idOf(f)]=f});
-    if(!stale)FAVS.map(f=>clean({...f,status:"seen"})).filter(f=>!known(f)).forEach(put);
+    const raw=await store.load(), old=[];
+    raw.forEach(x=>{const f=clean(x);films[idOf(f)]=f;if(x.v!==VERSION)old.push(f)});
+    old.forEach(put); // save converted records in the new format
+    if(!stale)FAVS.map(f=>clean({...f,v:VERSION,status:"yes"})).filter(f=>!known(f)).forEach(put);
     inbox=local.get("inbox",[]).map(card).filter(f=>!known(f));local.set("inbox",inbox);
     queue=[...inbox];addToQueue(SEED);
     ready=true;draw();if(useTmdb())topUp();
