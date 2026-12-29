@@ -87,6 +87,10 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .info h2{margin:6px 0 0}.info p{text-align:left}
 .info .toggler{position:absolute;top:10px;right:10px;z-index:1;width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow)}
 .info .toggler .ic{margin:auto;display:block}
+.dots{position:absolute;top:10px;right:10px;z-index:2;width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow)}
+.dots .ic{display:block;margin:auto;stroke-width:3.5}
+.pop{position:absolute;top:56px;right:10px;z-index:2;display:flex;flex-direction:column;min-width:220px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.pop button{border:0;text-align:left;padding:12px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -184,7 +188,7 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 const $=id=>document.getElementById(id);
 const RATINGS=["bad","meh","cool","fantastic"], EXTRA=["interesting","evergreen"];
 const EMOJI={interesting:"👀",evergreen:"☘️"};
-const ICONS={expand:"M12 11v6M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",close:"M6 15l6-6 6 6",bookmark:"M7 4h10v16l-5-4-5 4z",menu:"M4 7h16M4 12h16M4 17h16",undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",x:"M6 6l12 12M18 6 6 18",check:"M4 12.5l5 5L20 6.5",help:"M9 9a3 3 0 1 1 4.2 2.75c-.8.35-1.2 1-1.2 1.75v.5M12 18h.01",back:"M15 5l-7 7 7 7",skip:"M5 5l8 7-8 7zM19 5v14",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",spark:"M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",leaf:"M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"};
+const ICONS={dots:"M5 12h.01M12 12h.01M19 12h.01",expand:"M12 11v6M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",close:"M6 15l6-6 6 6",bookmark:"M7 4h10v16l-5-4-5 4z",menu:"M4 7h16M4 12h16M4 17h16",undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",x:"M6 6l12 12M18 6 6 18",check:"M4 12.5l5 5L20 6.5",help:"M9 9a3 3 0 1 1 4.2 2.75c-.8.35-1.2 1-1.2 1.75v.5M12 18h.01",back:"M15 5l-7 7 7 7",skip:"M5 5l8 7-8 7zM19 5v14",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",spark:"M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",leaf:"M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"};
 function icon(name){const n="http://www.w3.org/2000/svg",g=document.createElementNS(n,"svg"),d=document.createElementNS(n,"path");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic");g.setAttribute("aria-hidden","true");d.setAttribute("d",ICONS[name]);g.append(d);return g}
 document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
 // title|year|director|genres|themes
@@ -414,8 +418,8 @@ async function more(auto){
 }
 
 /* new films to swipe, based on the one being viewed */
-async function addSimilar(){
-  const f=films[current];if(!f||!ready)return;
+async function addSimilar(f){
+  if(!f||!ready)return;
   if(!useTmdb()&&!sample){say(hosted()?"Suggestions are unavailable here.":"Add a TMDB key in Settings first.");return}
   const b=$("bSimilar");b.disabled=true;say("Finding films like "+f.title+"…",true);
   try{
@@ -440,7 +444,7 @@ Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","gen
   }catch(e){say("Suggestions failed: "+(e.message||e.code))}
   b.disabled=false;
 }
-$("bSimilar").onclick=addSimilar;
+$("bSimilar").onclick=()=>addSimilar(films[current]);
 
 /* posters */
 const warmed=new Map(), looked=new Set();
@@ -513,12 +517,26 @@ sw.onpointerup=()=>release();sw.onpointercancel=()=>release(true);
 addEventListener("keydown",e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(ranking){const r=RATINGS[+e.key-1];if(r)rate(r);return}if($("swipeView").hidden)return;if(e.key==="ArrowRight")answer("seen");if(e.key==="ArrowLeft")answer("no");if(e.key==="ArrowUp"){e.preventDefault();answer("want")}if(e.key==="ArrowDown"){e.preventDefault();answer("unsure")}});
 
 /* rank triage: only seen films without a rating */
-let ranking=false, rBusy=false;
+let ranking=false, rBusy=false, rankMenu=false;
 const skipped=[], rankUndo=[], rc=$("rank");
 const COLORS={bad:"#c8432f",meh:"#8a8375",cool:"#2a7fc1",fantastic:"#1f8f55"};
 function unranked(){
   return seenFilms().filter(f=>!f.rating).sort((a,b)=>skipped.indexOf(idOf(a))-skipped.indexOf(idOf(b))||dice(a)-dice(b));
 }
+/* the three-dot button on the ranking card */
+function extraActions(f){
+  const dots=el("button",null,"dots");dots.setAttribute("aria-label","More actions");dots.setAttribute("aria-expanded",rankMenu);dots.append(icon("dots"));
+  dots.onclick=()=>{rankMenu=!rankMenu;drawRank()};
+  if(!rankMenu)return[dots];
+  const pop=el("div",null,"pop"), item=(label,fn)=>{const b=el("button",label);b.onclick=fn;pop.append(b)};
+  const move=status=>rankAct(x=>{x.status=status;put(x)});
+  item("Not seen",()=>move("no"));
+  item("Not seen, add to To watch",()=>move("want"));
+  item("Not sure I've seen it",()=>move("unsure"));
+  item("Add similar films to Find",()=>{rankMenu=false;drawRank();addSimilar(f)});
+  return[dots,pop];
+}
+rc.onclick=e=>{if(rankMenu&&!e.target.closest("button")){rankMenu=false;drawRank()}};
 function drawRank(){
   const todo=unranked(),f=todo[0];
   rc.style.transition=rc.style.transform="";rc.replaceChildren();$("rankActs").hidden=!f&&!rankUndo.length;
@@ -531,12 +549,13 @@ function drawRank(){
   if(!f){rc.append(el("p",ready?"Everything you've seen is ranked.":"Loading…","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
   rc.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute clamp director"),
-    el("div",todo.length+" left","mute"));
+    el("div",todo.length+" left","mute"),...extraActions(f));
   todo.slice(0,6).forEach(x=>{warm(x);findPoster(x,()=>{warm(x);if(ranking&&!rBusy&&unranked()[0]===x)drawRank()})});
 }
 function rankAct(change,dx=0,dy=0){
   const f=unranked()[0];if(!f||rBusy)return;rBusy=true;
   rc.style.transition="transform .15s";rc.style.transform=`translate(${dx}%,${dy}%)`;
+  rankMenu=false;
   setTimeout(()=>{rankUndo.push({id:idOf(f),old:{...f},skips:[...skipped]});change(f);rBusy=false;drawRank()},150);
 }
 const FLY={bad:[-120,0],meh:[0,110],cool:[0,-110],fantastic:[120,0]};
