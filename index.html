@@ -59,6 +59,8 @@ nav button{flex:1;border:0;padding:8px;font-weight:600}
 #rank .stamp{left:50%;transform:translateX(-50%) rotate(-6deg);white-space:nowrap}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid4 button{height:64px;padding:0 2px;font-weight:700;border-width:2px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.emoji{height:52px;padding:0;line-height:1;font-size:26px;border-width:2px;filter:grayscale(1);opacity:.65}
+.emoji.on{filter:none;opacity:1;background:var(--card);border-color:var(--gold);box-shadow:inset 0 0 0 100px rgba(214,158,46,.22)}
 .small{display:flex;justify-content:space-between;gap:8px;margin-top:8px}.small button{font-size:13px;padding:8px 10px}
 [hidden]{display:none!important}
 </style>
@@ -138,6 +140,7 @@ nav button{flex:1;border:0;padding:8px;font-weight:600}
 <script>
 const $=id=>document.getElementById(id);
 const RATINGS=["bad","meh","cool","fantastic"], EXTRA=["interesting","evergreen"];
+const EMOJI={interesting:"👀",evergreen:"🍃"};
 const ICONS={undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",x:"M6 6l12 12M18 6 6 18",check:"M4 12.5l5 5L20 6.5",help:"M9 9a3 3 0 1 1 4.2 2.75c-.8.35-1.2 1-1.2 1.75v.5M12 18h.01",back:"M15 5l-7 7 7 7",skip:"M5 5l8 7-8 7zM19 5v14",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",spark:"M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",leaf:"M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"};
 function icon(name){const n="http://www.w3.org/2000/svg",g=document.createElementNS(n,"svg"),d=document.createElementNS(n,"path");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic");g.setAttribute("aria-hidden","true");d.setAttribute("d",ICONS[name]);g.append(d);return g}
 document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
@@ -444,9 +447,10 @@ function drawRank(){
   rc.style.transition=rc.style.transform="";rc.replaceChildren();$("rankActs").hidden=!f&&!rankUndo.length;
   $("rUndo").disabled=!rankUndo.length;$("rNot").disabled=$("rSkip").disabled=!f;
   $("rankRate").replaceChildren(...RATINGS.map(r=>{const b=el("button",r);b.style.borderColor=b.style.color=COLORS[r];b.disabled=!f;b.onclick=()=>rate(r);return b}));
-  $("rankExtra").replaceChildren(...EXTRA.map((x,i)=>{
-    const b=toggle(x,!!f&&f.extra.includes(x),()=>{f.extra=f.extra.includes(x)?f.extra.filter(y=>y!==x):[...f.extra,x];put(f)},drawRank);
-    b.classList.add("iconed");b.prepend(icon(i?"leaf":"spark"));b.disabled=!f;return b}));
+  $("rankExtra").replaceChildren(...EXTRA.map(x=>{
+    const on=!!f&&f.extra.includes(x);
+    const b=toggle(EMOJI[x],on,()=>{f.extra=on?f.extra.filter(y=>y!==x):[...f.extra,x];put(f)},drawRank);
+    b.classList.add("emoji");b.title=x;b.setAttribute("aria-label",x);b.setAttribute("aria-pressed",on);b.disabled=!f;return b}));
   if(!f){rc.append(el("p",ready?"Everything you've seen is ranked.":"Loading…","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
   rc.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute clamp director"),
@@ -516,7 +520,7 @@ function rateRow(f,after){
   return rate;
 }
 function editor(f,after){
-  const ex=el("div",null,"row rate");EXTRA.forEach(x=>ex.append(toggle(x,f.extra.includes(x),()=>{f.extra=f.extra.includes(x)?f.extra.filter(y=>y!==x):[...f.extra,x];put(f)},after)));
+  const ex=el("div",null,"row rate");EXTRA.forEach(x=>ex.append(toggle(EMOJI[x]+" "+x,f.extra.includes(x),()=>{f.extra=f.extra.includes(x)?f.extra.filter(y=>y!==x):[...f.extra,x];put(f)},after)));
   const mine=el("input");mine.placeholder="My tags, comma separated";mine.value=f.mine.join(", ");
   mine.onchange=()=>{f.mine=mine.value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);put(f)};
   const note=el("textarea");note.placeholder="Note: who would I recommend it to?";note.value=f.note;note.onchange=()=>{f.note=note.value;put(f)};
@@ -553,8 +557,8 @@ function tile({f,wild}){
   const t=el("button",null,"tile");let img=poster(f,"");
   if(img.tagName==="IMG")img.loading="lazy";
   t.append(img,el("span",f.title));
-  const evergreen=f.extra.includes("evergreen");
-  if(wild||f.rating||evergreen){const b=el("i",null,"badge");if(wild)b.append(icon("shuffle")," random");else{b.append(f.rating);if(evergreen)b.append(" ",icon("leaf"))}t.append(b)}
+  const marks=[f.rating,...f.extra.map(x=>EMOJI[x])].filter(Boolean).join(" ");
+  if(wild||marks){const b=el("i",null,"badge");if(wild)b.append(icon("shuffle")," random");else b.append(marks);t.append(b)}
   t.onclick=()=>openFilm(idOf(f));
   t.load=()=>findPoster(f,()=>{const n=poster(f,"");img.replaceWith(n);img=n});
   if(watcher)watcher.observe(t);
