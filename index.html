@@ -49,32 +49,54 @@ nav button{flex:1;border:0;padding:8px;font-weight:600}
 .badge{position:absolute;top:5px;left:5px;padding:1px 7px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-style:normal;font-weight:700}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
 .hero img,.hero .blank{display:block;width:60%;margin:8px auto;aspect-ratio:2/3;object-fit:cover;border-radius:14px;background:var(--line)}
+.ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.iconed{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.badge .ic{width:12px;height:12px;vertical-align:-2px;margin:0 1px}
+.mode{display:flex;gap:4px;margin-bottom:8px}.mode button{flex:1;padding:7px;border-radius:99px;font-size:14px;font-weight:600}
+#swipe{height:clamp(380px,calc(100vh - 285px),620px);height:clamp(380px,calc(100dvh - 285px),620px)}
+#rank{position:relative;display:flex;flex-direction:column;height:clamp(320px,calc(100vh - 345px),600px);height:clamp(320px,calc(100dvh - 345px),600px);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#rank h2{margin:0;font-size:20px;line-height:1.2;-webkit-line-clamp:1}
+#rank .stamp{left:50%;transform:translateX(-50%) rotate(-6deg);white-space:nowrap}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid4 button{height:64px;padding:0 2px;font-weight:700;border-width:2px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.small{display:flex;justify-content:space-between;gap:8px;margin-top:8px}.small button{font-size:13px;padding:8px 10px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<nav><button data-v="swipeView" class="on">Swipe</button><button data-v="exploreView">Explore</button><button data-v="seenView">Seen <span id="count">0</span></button><button data-v="moreView">More</button></nav>
+<nav><button data-v="swipeView" class="on">Swipe</button><button data-v="exploreView">Explore</button><button data-v="seenView">Seen</button><button data-v="moreView">More</button></nav>
 <div id="msg" role="status"></div>
 
 <section id="swipeView">
-  <div id="swipe" class="card"></div>
-  <div class="acts">
-    <button id="bUndo" aria-label="Undo" disabled>↶</button><button id="bNo" style="color:var(--no)">✕ No</button><button id="bMaybe">? Unsure</button><button id="bYes" style="color:var(--yes)">✓ Seen</button>
+  <div class="mode"><button id="mSeen" class="on">Seen or not</button><button id="mRank">Rank</button></div>
+  <div id="triage">
+    <div id="swipe" class="card"></div>
+    <div class="acts">
+      <button id="bUndo" class="iconed" data-icon="undo" aria-label="Undo" disabled></button><button id="bNo" class="iconed" data-icon="x" style="color:var(--no)">No</button><button id="bMaybe" class="iconed" data-icon="help">Unsure</button><button id="bYes" class="iconed" data-icon="check" style="color:var(--yes)">Seen</button>
+    </div>
+    <div class="row"><button id="bMore" style="flex:1">Get more suggestions</button></div>
   </div>
-  <div class="row"><button id="bMore" style="flex:1">Get more suggestions</button></div>
+  <div id="ranking" hidden>
+    <div id="rank" class="card"></div>
+    <div id="rankActs">
+      <div class="pair" id="rankExtra"></div>
+      <div class="grid4" id="rankRate"></div>
+      <div class="small"><button id="rUndo" class="iconed" data-icon="undo" disabled>Undo</button><button id="rNot" class="iconed" data-icon="x">Not seen</button><button id="rSkip" class="iconed" data-icon="skip">Skip</button></div>
+    </div>
+  </div>
 </section>
 
 <section id="exploreView" hidden>
   <input id="xq" type="search" placeholder="Keywords: revenge, miyazaki, 1990s…">
   <p class="mute" style="margin:8px 0 0">Tap tags to move those films to the top.</p>
   <div id="chips" class="chips"></div>
-  <div class="row nowrap"><select id="xTag"></select><button id="xShuffle" style="white-space:nowrap">⚄ Shuffle</button></div>
+  <div class="row nowrap"><select id="xTag"></select><button id="xShuffle" class="iconed" data-icon="shuffle" style="white-space:nowrap">Shuffle</button></div>
   <p id="xTotal" class="mute"></p>
   <div id="grid" class="grid"></div>
 </section>
 
 <section id="filmView" hidden>
-  <button id="bBack">← Back</button>
+  <button id="bBack" class="iconed" data-icon="back">Back</button>
   <div id="detail"></div>
   <h3 style="margin-top:18px">Similar films you've seen</h3>
   <div id="similar" class="grid"></div>
@@ -116,6 +138,9 @@ nav button{flex:1;border:0;padding:8px;font-weight:600}
 <script>
 const $=id=>document.getElementById(id);
 const RATINGS=["bad","meh","cool","fantastic"], EXTRA=["interesting","evergreen"];
+const ICONS={undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",x:"M6 6l12 12M18 6 6 18",check:"M4 12.5l5 5L20 6.5",help:"M9 9a3 3 0 1 1 4.2 2.75c-.8.35-1.2 1-1.2 1.75v.5M12 18h.01",back:"M15 5l-7 7 7 7",skip:"M5 5l8 7-8 7zM19 5v14",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",spark:"M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",leaf:"M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"};
+function icon(name){const n="http://www.w3.org/2000/svg",g=document.createElementNS(n,"svg"),d=document.createElementNS(n,"path");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic");g.setAttribute("aria-hidden","true");d.setAttribute("d",ICONS[name]);g.append(d);return g}
+document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
 // title|year|director|genres|themes
 const parse=text=>text.split("\n").map(l=>{const[title,year,director,g,t]=l.split("|");return{title,year:+year,director,genres:g.split(", "),themes:t.split(", ")}});
 const FAVS=[];
@@ -272,9 +297,8 @@ async function openStore(){
   return{load:async()=>Object.values(local.get("films",{})),save:flush,del:flush};
 }
 function persist(p){p.catch(e=>say("Could not save: "+(e.message||e.code)+". Export a backup and reload.",true))}
-function put(f){films[idOf(f)]=f;persist(store.save(f));counts()}
-function drop(f){delete films[idOf(f)];persist(store.del(f));counts()}
-function counts(){$("count").textContent=Object.values(films).filter(f=>f.status==="seen").length}
+function put(f){films[idOf(f)]=f;persist(store.save(f));}
+function drop(f){delete films[idOf(f)];persist(store.del(f));}
 
 /* TMDB */
 const useTmdb=()=>!hosted()&&!!local.get("tmdbKey","");
@@ -406,7 +430,56 @@ function release(cancel){
   else{sw.style.transition="transform .2s";sw.style.transform="";tint(0)}
 }
 sw.onpointerup=()=>release();sw.onpointercancel=()=>release(true);
-addEventListener("keydown",e=>{if($("swipeView").hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==="ArrowRight")answer("seen");if(e.key==="ArrowLeft")answer("no")});
+addEventListener("keydown",e=>{if($("swipeView").hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;if(ranking){const r=RATINGS[+e.key-1];if(r)rate(r);return}if(e.key==="ArrowRight")answer("seen");if(e.key==="ArrowLeft")answer("no")});
+
+/* rank triage: only seen films without a rating */
+let ranking=false, rBusy=false, rStart=null, rMove=[0,0];
+const skipped=[], rankUndo=[], rc=$("rank");
+const COLORS={bad:"#c8432f",meh:"#8a8375",cool:"#2a7fc1",fantastic:"#1f8f55"};
+function unranked(){
+  return seenFilms().filter(f=>!f.rating).sort((a,b)=>skipped.indexOf(idOf(a))-skipped.indexOf(idOf(b))||dice(a)-dice(b));
+}
+function drawRank(){
+  const todo=unranked(),f=todo[0];
+  rc.style.transition=rc.style.transform="";rc.replaceChildren();$("rankActs").hidden=!f&&!rankUndo.length;
+  $("rUndo").disabled=!rankUndo.length;$("rNot").disabled=$("rSkip").disabled=!f;
+  $("rankRate").replaceChildren(...RATINGS.map(r=>{const b=el("button",r);b.style.borderColor=b.style.color=COLORS[r];b.disabled=!f;b.onclick=()=>rate(r);return b}));
+  $("rankExtra").replaceChildren(...EXTRA.map((x,i)=>{
+    const b=toggle(x,!!f&&f.extra.includes(x),()=>{f.extra=f.extra.includes(x)?f.extra.filter(y=>y!==x):[...f.extra,x];put(f)},drawRank);
+    b.classList.add("iconed");b.prepend(icon(i?"leaf":"spark"));b.disabled=!f;return b}));
+  if(!f){rc.append(el("p",ready?"Everything you've seen is ranked.":"Loading…","mute"));return}
+  const art=el("div",null,"art");art.append(poster(f));
+  rc.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute clamp director"),
+    el("div",todo.length+" left · swipe ← bad, ↓ meh, ↑ cool, → fantastic","mute"),el("div","","stamp"));
+  todo.slice(0,6).forEach(x=>{warm(x);findPoster(x,()=>{warm(x);if(ranking&&rStart==null&&!rBusy&&unranked()[0]===x)drawRank()})});
+}
+function rankAct(change,dx=0,dy=0){
+  const f=unranked()[0];if(!f||rBusy)return;rBusy=true;
+  rc.style.transition="transform .15s";rc.style.transform=`translate(${dx}%,${dy}%)`;
+  setTimeout(()=>{rankUndo.push({id:idOf(f),old:{...f},skips:[...skipped]});change(f);rBusy=false;drawRank()},150);
+}
+const FLY={bad:[-120,0],meh:[0,110],cool:[0,-110],fantastic:[120,0]};
+function rate(r){rankAct(f=>{f.rating=r;put(f)},...FLY[r])}
+$("rSkip").onclick=()=>rankAct(f=>{const id=idOf(f),i=skipped.indexOf(id);if(i>=0)skipped.splice(i,1);skipped.push(id)});
+$("rNot").onclick=()=>rankAct(f=>{f.status="no";put(f)});
+$("rUndo").onclick=()=>{if(rBusy)return;const u=rankUndo.pop();if(!u)return;put(u.old);skipped.splice(0,skipped.length,...u.skips);drawRank()};
+const direction=([x,y])=>Math.hypot(x,y)<70?"":Math.abs(x)>Math.abs(y)?(x>0?"fantastic":"bad"):(y>0?"meh":"cool");
+rc.onpointerdown=e=>{if(rBusy||!unranked().length)return;rStart=[e.clientX,e.clientY];rMove=[0,0];rc.style.transition="";rc.setPointerCapture(e.pointerId)};
+rc.onpointermove=e=>{
+  if(!rStart)return;rMove=[e.clientX-rStart[0],e.clientY-rStart[1]];
+  rc.style.transform=`translate(${rMove[0]}px,${rMove[1]}px)`;
+  const st=rc.querySelector(".stamp"),r=direction(rMove);if(st){st.textContent=r.toUpperCase();st.style.color=COLORS[r]||"";st.style.opacity=r?1:0}
+};
+function rankRelease(cancel){
+  if(!rStart)return;rStart=null;const r=cancel?"":direction(rMove);
+  if(r)rate(r);else{rc.style.transition="transform .2s";rc.style.transform="";const st=rc.querySelector(".stamp");if(st)st.style.opacity=0}
+}
+rc.onpointerup=()=>rankRelease();rc.onpointercancel=()=>rankRelease(true);
+function setMode(rank){
+  ranking=rank;$("mRank").classList.toggle("on",rank);$("mSeen").classList.toggle("on",!rank);
+  $("triage").hidden=rank;$("ranking").hidden=!rank;say("");rank?drawRank():redraw();
+}
+$("mSeen").onclick=()=>setMode(false);$("mRank").onclick=()=>setMode(true);
 
 /* seen list */
 function options(sel,first,values){const v=sel.value;sel.replaceChildren(new Option(first,""),...values.map(x=>new Option(x,x)));sel.value=values.includes(v)?v:""}
@@ -480,8 +553,8 @@ function tile({f,wild}){
   const t=el("button",null,"tile");let img=poster(f,"");
   if(img.tagName==="IMG")img.loading="lazy";
   t.append(img,el("span",f.title));
-  const mark=wild?"⚄ random":[f.rating,f.extra.includes("evergreen")?"∞":""].filter(Boolean).join(" ");
-  if(mark)t.append(el("i",mark,"badge"));
+  const evergreen=f.extra.includes("evergreen");
+  if(wild||f.rating||evergreen){const b=el("i",null,"badge");if(wild)b.append(icon("shuffle")," random");else{b.append(f.rating);if(evergreen)b.append(" ",icon("leaf"))}t.append(b)}
   t.onclick=()=>openFilm(idOf(f));
   t.load=()=>findPoster(f,()=>{const n=poster(f,"");img.replaceWith(n);img=n});
   if(watcher)watcher.observe(t);
@@ -564,7 +637,7 @@ $("q").oninput=$("fRating").onchange=$("fTag").onchange=list;
 function show(view){
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
-  if(view==="seenView")list();if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();say("");scrollTo(0,0);
+  if(view==="swipeView"&&ranking)drawRank();if(view==="seenView")list();if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();say("");scrollTo(0,0);
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;show(b.dataset.v)});
 
@@ -647,7 +720,7 @@ draw();
     if(!stale)FAVS.map(f=>clean({...f,status:"seen"})).filter(f=>!known(f)).forEach(put);
     inbox=local.get("inbox",[]).map(card).filter(f=>!known(f));local.set("inbox",inbox);
     queue=[...inbox];addToQueue(SEED);
-    ready=true;counts();draw();
+    ready=true;draw();
   }catch(e){say(e.message||"Could not load your films. Reload to try again.",true)}
 })();
 </script>
