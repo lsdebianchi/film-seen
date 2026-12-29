@@ -71,17 +71,23 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .sheet{position:fixed;left:0;right:0;top:12vh;max-width:440px;margin:0 auto;z-index:11;width:calc(100% - 28px)}
 #swipe{height:clamp(380px,calc(100vh - 230px),640px);height:clamp(380px,calc(100dvh - 230px),640px)}
 #rank{height:clamp(320px,calc(100vh - 280px),640px);height:clamp(320px,calc(100dvh - 280px),640px);touch-action:auto}
+#swipe{height:clamp(400px,calc(100vh - 150px),680px);height:clamp(400px,calc(100dvh - 150px),680px);touch-action:none}
+.acts{grid-template-columns:48px 1fr 48px 48px 1fr;gap:7px}.acts button{min-height:52px;padding:10px 2px}
+.stamp.want{top:auto;bottom:30%;left:50%;transform:translateX(-50%);color:#2a7fc1;white-space:nowrap}
+#bAddTop{margin-left:auto}
+.quiet{display:block;margin:56px auto 0;border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><button id="bMenu" aria-label="Menu" class="iconed" data-icon="menu"></button><h1 id="title">Find</h1></header>
+<header><button id="bMenu" aria-label="Menu" class="iconed" data-icon="menu"></button><h1 id="title">Find</h1><button id="bAddTop" class="addOpen">+ Add film</button></header>
 <div id="shade" class="shade" hidden></div>
 <nav id="menu" hidden>
   <strong>My films</strong>
   <button data-v="swipeView" class="on">Find</button>
   <button data-v="seenView">List</button>
   <button data-v="exploreView">Explore</button>
+  <button data-v="watchView">To watch <span id="wanted"></span></button>
   <button data-v="rankView">Add missing ranks <span id="missing"></span></button>
   <button data-v="moreView">Settings</button>
 </nav>
@@ -95,9 +101,9 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 <section id="swipeView">
     <div id="swipe" class="card"></div>
     <div class="acts">
-      <button id="bUndo" class="iconed" data-icon="undo" aria-label="Undo" disabled></button><button id="bNo" class="iconed" data-icon="x" style="color:var(--no)">No</button><button id="bMaybe" class="iconed" data-icon="help">Unsure</button><button id="bYes" class="iconed" data-icon="check" style="color:var(--yes)">Seen</button>
+      <button id="bUndo" class="iconed" data-icon="undo" aria-label="Undo" disabled></button><button id="bNo" class="iconed" data-icon="x" style="color:var(--no)">No</button><button id="bWant" class="iconed" data-icon="bookmark" aria-label="To watch" style="color:#2a7fc1"></button><button id="bMaybe" class="iconed" data-icon="help" aria-label="Unsure"></button><button id="bYes" class="iconed" data-icon="check" style="color:var(--yes)">Seen</button>
     </div>
-    <div class="row nowrap"><button id="bMore" style="flex:1">Get more suggestions</button><button class="addOpen" style="white-space:nowrap">+ Add film</button></div>
+    <button id="bMore" class="quiet">Get more suggestions</button>
 </section>
 
 <section id="rankView" hidden>
@@ -116,6 +122,10 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <div class="row nowrap"><select id="xTag"></select><button id="xShuffle" class="iconed" data-icon="shuffle" style="white-space:nowrap">Shuffle</button></div>
   <p id="xTotal" class="mute"></p>
   <div id="grid" class="grid"></div>
+</section>
+
+<section id="watchView" hidden>
+  <div id="watch" class="grid"></div>
 </section>
 
 <section id="filmView" hidden>
@@ -159,7 +169,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 const $=id=>document.getElementById(id);
 const RATINGS=["bad","meh","cool","fantastic"], EXTRA=["interesting","evergreen"];
 const EMOJI={interesting:"👀",evergreen:"☘️"};
-const ICONS={menu:"M4 7h16M4 12h16M4 17h16",undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",x:"M6 6l12 12M18 6 6 18",check:"M4 12.5l5 5L20 6.5",help:"M9 9a3 3 0 1 1 4.2 2.75c-.8.35-1.2 1-1.2 1.75v.5M12 18h.01",back:"M15 5l-7 7 7 7",skip:"M5 5l8 7-8 7zM19 5v14",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",spark:"M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",leaf:"M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"};
+const ICONS={bookmark:"M7 4h10v16l-5-4-5 4z",menu:"M4 7h16M4 12h16M4 17h16",undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",x:"M6 6l12 12M18 6 6 18",check:"M4 12.5l5 5L20 6.5",help:"M9 9a3 3 0 1 1 4.2 2.75c-.8.35-1.2 1-1.2 1.75v.5M12 18h.01",back:"M15 5l-7 7 7 7",skip:"M5 5l8 7-8 7zM19 5v14",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",spark:"M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",leaf:"M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"};
 function icon(name){const n="http://www.w3.org/2000/svg",g=document.createElementNS(n,"svg"),d=document.createElementNS(n,"path");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic");g.setAttribute("aria-hidden","true");d.setAttribute("d",ICONS[name]);g.append(d);return g}
 document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
 // title|year|director|genres|themes
@@ -296,7 +306,7 @@ let toast;
 function say(t,stay){clearTimeout(toast);$("msg").textContent=t;if(t&&!stay)toast=setTimeout(()=>$("msg").textContent="",4000)}
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 const strings=a=>Array.isArray(a)?a.map(String):[];
-function clean(f){return{title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,status:["seen","no","unsure"].includes(f.status)?f.status:"seen",rating:RATINGS.includes(f.rating)?f.rating:"",extra:strings(f.extra),mine:strings(f.mine),note:String(f.note||"")}}
+function clean(f){return{title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,status:["seen","no","unsure","want"].includes(f.status)?f.status:"seen",rating:RATINGS.includes(f.rating)?f.rating:"",extra:strings(f.extra),mine:strings(f.mine),note:String(f.note||"")}}
 const card=f=>({...clean(f),status:""});
 
 /* storage: Claude database when hosted, localStorage otherwise */
@@ -412,46 +422,52 @@ function preload(){
 }
 
 /* swipe */
-const sw=$("swipe");let x0=null,dx=0;
+const sw=$("swipe");let x0=null,y0=0,dx=0,dy=0;
 function redraw(){if(x0==null&&!leaving)draw()}
-function tint(x){
-  const a=Math.min(Math.abs(x)/120,1);
-  sw.style.boxShadow=x?`inset 0 0 0 999px rgba(${x>0?"40,170,90":"210,60,50"},${a*.3})`:"";
-  const y=sw.querySelector(".stamp.yes"),n=sw.querySelector(".stamp.no");if(y){y.style.opacity=x>0?a:0;n.style.opacity=x<0?a:0}
+function tint(x,y=0){
+  const up=y<0&&-y>Math.abs(x), a=Math.min(Math.abs(up?y:x)/120,1);
+  sw.style.boxShadow=x||y?`inset 0 0 0 999px rgba(${up?"42,127,193":x>0?"40,170,90":"210,60,50"},${a*.3})`:"";
+  const show=(sel,on)=>{const e=sw.querySelector(sel);if(e)e.style.opacity=on?a:0};
+  show(".stamp.yes",!up&&x>0);show(".stamp.no",!up&&x<0);show(".stamp.want",up);
 }
 function draw(){
   const f=queue[0];sw.style.transition=sw.style.transform=sw.style.boxShadow="";sw.replaceChildren();
-  if(!f){sw.append(el("p",!ready?"Loading…":"You're through the stack. Get more suggestions below.","mute"));return}
+  if(!f){sw.append(el("p",!ready?"Loading…":"Finding more films…","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
   const tags=el("div",null,"tags");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));
   sw.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute clamp director"));
   if(f.hook)sw.append(el("p",f.hook,"clamp hook"));
-  sw.append(tags,el("div","SEEN","stamp yes"),el("div","NOPE","stamp no"));
+  sw.append(tags,el("div","SEEN","stamp yes"),el("div","NOPE","stamp no"),el("div","TO WATCH","stamp want"));
   preload();
 }
 function answer(status){
   if(!ready||leaving||!queue.length)return;
-  leaving=true;const dir={seen:1,no:-1,unsure:0}[status];
-  sw.style.transition="transform .18s, opacity .18s";tint(dir*200);
-  sw.style.transform=dir?`translateX(${dir*120}%) rotate(${dir*14}deg)`:"translateY(-40px) scale(.95)";
+  leaving=true;const dir={seen:1,no:-1}[status]||0;
+  sw.style.transition="transform .18s, opacity .18s";tint(dir*200,status==="want"?-200:0);
+  sw.style.transform=dir?`translateX(${dir*120}%) rotate(${dir*14}deg)`:status==="want"?"translateY(-110%)":"scale(.9)";
+  if(status==="unsure")sw.style.opacity=0;
   setTimeout(()=>{
     const f=queue.shift();history.push(f);put(clean({...f,status}));
-    leaving=false;$("bUndo").disabled=false;draw();
-    if(queue.length<8&&history.length>7)more(true);
+    leaving=false;sw.style.opacity="";$("bUndo").disabled=false;draw();
+    topUp();
   },180);
 }
 $("bYes").onclick=()=>answer("seen");$("bNo").onclick=()=>answer("no");$("bMaybe").onclick=()=>answer("unsure");
 $("bUndo").onclick=()=>{if(leaving)return;const f=history.pop();if(!f)return;drop(f);queue.unshift(f);$("bUndo").disabled=!history.length;draw()};
 $("bMore").onclick=()=>more();
-sw.onpointerdown=e=>{if(leaving||!queue.length)return;x0=e.clientX;dx=0;sw.style.transition="";sw.setPointerCapture(e.pointerId)};
-sw.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;sw.style.transform=`translateX(${dx}px) rotate(${dx/30}deg)`;tint(dx)};
+$("bWant").onclick=()=>answer("want");
+/* refill by itself; the Claude-hosted copy waits for a first swipe */
+function topUp(){if(queue.length<8&&(useTmdb()||history.length))more(true)}
+sw.onpointerdown=e=>{if(leaving||!queue.length)return;x0=e.clientX;y0=e.clientY;dx=dy=0;sw.style.transition="";sw.setPointerCapture(e.pointerId)};
+sw.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;dy=Math.min(e.clientY-y0,0);sw.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/30}deg)`;tint(dx,dy)};
 function release(cancel){
   if(x0==null)return;x0=null;
-  if(!cancel&&Math.abs(dx)>90)answer(dx>0?"seen":"no");
+  if(!cancel&&-dy>90&&-dy>Math.abs(dx))answer("want");
+  else if(!cancel&&Math.abs(dx)>90&&Math.abs(dx)>=-dy)answer(dx>0?"seen":"no");
   else{sw.style.transition="transform .2s";sw.style.transform="";tint(0)}
 }
 sw.onpointerup=()=>release();sw.onpointercancel=()=>release(true);
-addEventListener("keydown",e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(ranking){const r=RATINGS[+e.key-1];if(r)rate(r);return}if($("swipeView").hidden)return;if(e.key==="ArrowRight")answer("seen");if(e.key==="ArrowLeft")answer("no")});
+addEventListener("keydown",e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(ranking){const r=RATINGS[+e.key-1];if(r)rate(r);return}if($("swipeView").hidden)return;if(e.key==="ArrowRight")answer("seen");if(e.key==="ArrowLeft")answer("no");if(e.key==="ArrowUp"){e.preventDefault();answer("want")}});
 
 /* rank triage: only seen films without a rating */
 let ranking=false, rBusy=false;
@@ -488,7 +504,7 @@ $("rUndo").onclick=()=>{if(rBusy)return;const u=rankUndo.pop();if(!u)return;put(
 function options(sel,first,values){const v=sel.value;sel.replaceChildren(new Option(first,""),...values.map(x=>new Option(x,x)));sel.value=values.includes(v)?v:""}
 const allTags=f=>[...f.genres,...f.themes,...f.extra,...f.mine];
 function list(){
-  const seen=Object.values(films).filter(f=>f.status!=="no");
+  const seen=Object.values(films).filter(f=>f.status==="seen"||f.status==="unsure");
   options($("fRating"),"Any rating",["unrated",...RATINGS,"unsure"]);
   options($("fTag"),"Any tag",[...new Set(seen.flatMap(allTags))].sort());
   const q=$("q").value.toLowerCase(),r=$("fRating").value,t=$("fTag").value;
@@ -526,6 +542,14 @@ function editor(f,after){
   if(f.status==="unsure")end.append(toggle("Yes, I've seen it",false,()=>{f.status="seen";put(f)},after));
   end.append(toggle("Remove (not seen)",false,()=>{f.status="no";put(f)},after));
   return[tags,rateRow(f,after),ex,mine,end];
+}
+
+/* to watch */
+const wanted=()=>Object.values(films).filter(f=>f.status==="want");
+function watchList(){
+  const rows=wanted().sort((a,b)=>a.title.localeCompare(b.title));
+  $("watch").replaceChildren(...rows.map(f=>tile({f,wild:false})));
+  if(!rows.length)$("watch").append(el("p","Nothing yet. Swipe a card up on Find.","mute"));
 }
 
 /* explore */
@@ -588,6 +612,11 @@ function similarity(a,b){
 let editing=false, fromView="exploreView";
 function tagList(f){const t=el("div");[...f.genres,...f.themes,...f.mine].forEach(x=>t.append(el("span",x,"tag")));return t}
 function editButton(){const b=el("button",editing?"Done":"Edit",editing?"on":"");b.style.margin="8px 0";b.onclick=()=>{editing=!editing;filmPage()};return b}
+function wantButtons(f,after){
+  const row=el("div",null,"row");
+  row.append(toggle("I've seen it",false,()=>{f.status="seen";put(f)},after),toggle("Remove from To watch",false,()=>{f.status="no";put(f)},after));
+  return row;
+}
 function filmPage(){
   const f=films[current];if(!f)return;
   const hero=el("div",null,"hero"), img=poster(f,"");hero.append(img);
@@ -595,7 +624,7 @@ function filmPage(){
   const redo=()=>{f.status==="no"?goBack():filmPage()};
   $("detail").replaceChildren(hero,el("h2",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),
     el("div",[f.status==="unsure"?"unsure":f.rating,...f.extra.map(x=>EMOJI[x])].filter(Boolean).join(" "),"stars"),
-    ...(f.hook?[el("p",f.hook)]:[]),editButton(),...(editing?editor(f,redo):[tagList(f)]));
+    ...(f.hook?[el("p",f.hook)]:[]),...(f.status==="want"?[wantButtons(f,redo),tagList(f)]:[editButton(),...(editing?editor(f,redo):[tagList(f)])]));
   const others=seenFilms().filter(x=>idOf(x)!==current);
   const ranked=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0&&o.x.rating!=="bad")
     .sort((a,b)=>(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
@@ -603,7 +632,7 @@ function filmPage(){
   if(!ranked.length)$("similar").append(el("p","Nothing similar yet.","mute"));
 }
 function openFilm(id){
-  if($("filmView").hidden){backTo=window.scrollY;fromView=$("seenView").hidden?"exploreView":"seenView"}else stack.push(current);
+  if($("filmView").hidden){backTo=window.scrollY;fromView=["seenView","watchView"].find(v=>!$(v).hidden)||"exploreView"}else stack.push(current);
   editing=false;
   current=id;
   try{window.history.pushState({film:1},"");pushed++}catch{}
@@ -634,7 +663,7 @@ $("xTag").onchange=()=>{if($("xTag").value)boosted.add($("xTag").value);$("xTag"
 $("xShuffle").onclick=()=>{seed=Math.random();explore()};
 $("q").oninput=$("fRating").onchange=$("fTag").onchange=list;
 function menu(open){
-  if(open)$("missing").textContent="("+unranked().length+" missing)";
+  if(open){$("missing").textContent="("+unranked().length+" missing)";$("wanted").textContent="("+wanted().length+")"}
   $("menu").hidden=$("shade").hidden=!open;if(open)$("addSheet").hidden=true;
 }
 $("bMenu").onclick=()=>menu(true);
@@ -642,9 +671,9 @@ document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{$("addSheet").hi
 $("shade").onclick=$("bCancel").onclick=()=>{menu(false);$("addSheet").hidden=true};
 function show(view){
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
-  $("title").textContent={swipeView:"Find",seenView:"List",exploreView:"Explore",rankView:"Missing ranks",moreView:"Settings",filmView:"Film"}[view];menu(false);
+  $("title").textContent={swipeView:"Find",seenView:"List",watchView:"To watch",exploreView:"Explore",rankView:"Missing ranks",moreView:"Settings",filmView:"Film"}[view];menu(false);
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
-  ranking=view==="rankView";if(ranking)drawRank();if(view==="swipeView")redraw();if(view==="seenView")list();if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();say("");scrollTo(0,0);
+  ranking=view==="rankView";if(ranking)drawRank();if(view==="swipeView")redraw();if(view==="seenView")list();if(view==="watchView")watchList();$("bAddTop").hidden=view!=="swipeView";if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();say("");scrollTo(0,0);
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;show(b.dataset.v)});
 
@@ -727,7 +756,7 @@ draw();
     if(!stale)FAVS.map(f=>clean({...f,status:"seen"})).filter(f=>!known(f)).forEach(put);
     inbox=local.get("inbox",[]).map(card).filter(f=>!known(f));local.set("inbox",inbox);
     queue=[...inbox];addToQueue(SEED);
-    ready=true;draw();
+    ready=true;draw();if(useTmdb())topUp();
   }catch(e){say(e.message||"Could not load your films. Reload to try again.",true)}
 })();
 </script>
