@@ -24,6 +24,11 @@ nav{display:flex;gap:6px;margin-bottom:12px}nav button{flex:1}
 .acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
 .acts button{padding:16px 4px}
 .film{margin-bottom:8px;padding:12px}
+.art{width:180px;height:270px;margin:0 auto 8px;border-radius:8px;overflow:hidden;background:var(--line)}
+#swipe .art img{width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}
+#swipe.posters{height:540px;overflow:hidden}
+.posters h2,.posters .director,.posters .hook{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.posters h2{-webkit-line-clamp:2;font-size:24px!important}.posters .director{-webkit-line-clamp:1}.posters .hook{-webkit-line-clamp:3;margin:6px 0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -248,7 +253,7 @@ async function fromTmdb(){
   const pick=lists.flatMap(l=>l.results.filter(m=>!known({title:m.title,year:+(m.release_date||"").slice(0,4)})).slice(0,12));
   return Promise.all(pick.map(m=>details(m.id)));
 }
-async function more(){
+async function more(auto){
   if(busy||!ready)return;
   const useTmdb=!window.claude?.use&&local.get("tmdbKey","");
   if(!sample&&!useTmdb){say(window.claude?.use?"Suggestions are unavailable here.":"Add a TMDB key for more films.");return}
@@ -257,7 +262,7 @@ async function more(){
     const got=(await(useTmdb?fromTmdb():fromClaude())).filter(f=>f&&f.title);
     const seen=new Set(queue.map(idOf));
     const fresh=got.map(f=>({...clean(f),status:""})).filter(f=>!known(f)&&!seen.has(idOf(f))&&seen.add(idOf(f)));
-    queue=fresh.concat(queue);say(fresh.length?"":"Nothing new that time. Try again.");
+    queue=auto===true?queue.concat(fresh):fresh.concat(queue);say(fresh.length?"":"Nothing new that time. Try again.");
   }catch(e){say("Suggestions failed: "+(e.message||e.code))}
   busy=false;$("bMore").disabled=false;draw();
 }
@@ -275,34 +280,46 @@ async function findPoster(f,redraw){
     const hit=(await tmdb("/search/movie",{query:f.title,year:f.year})).results[0];
     if(!hit?.poster_path)return;
     f.poster="https://image.tmdb.org/t/p/w342"+hit.poster_path;f.tmdb=hit.id;
-    if(films[idOf(f)]===f)put(f);
+    const saved=films[idOf(f)];
+    if(saved){saved.poster=f.poster;saved.tmdb=f.tmdb;put(saved)}
     redraw();
   }catch{looked.delete(idOf(f))}
 }
 
+const posters=()=>!hosted()&&!!local.get("tmdbKey",""), warmed=new Map();
+function warm(f){if(f.poster&&!warmed.has(f.poster)){const i=new Image();i.src=f.poster;warmed.set(f.poster,i)}}
+/* current card plus the next 5 */
+function preload(){
+  if(!posters()||!ready)return;
+  queue.slice(0,6).forEach(f=>{warm(f);findPoster(f,()=>{warm(f);if(queue[0]===f&&x0==null)draw()})});
+}
+function tint(x){
+  const a=Math.min(Math.abs(x)/140,1)*.35;
+  sw.style.boxShadow=x?`inset 0 0 0 999px rgba(${x>0?"40,170,90":"210,60,50"},${a})`:"";
+}
+
 /* swipe */
 function draw(){
-  const c=$("swipe"),f=queue[0];c.style.transform="";c.replaceChildren();
+  const c=$("swipe"),f=queue[0];c.style.transform="";c.style.boxShadow="";c.replaceChildren();c.classList.toggle("posters",posters()&&!!f);
   if(!f){c.append(el("p",!ready?"Loading…":busy?"Finding films…":"Out of cards. Tap “Get similar films”."));return}
-  const img=poster(f);if(img)c.append(img);
-  findPoster(f,()=>{if(queue[0]===f&&x0==null)draw()});
-  c.append(el("div",f.year||"","mute"),el("h2",f.title),el("div",f.director,"mute"));
-  if(f.hook)c.append(el("p",f.hook));
-  const t=el("div");[...f.genres,...f.themes].forEach(x=>t.append(el("span",x,"tag")));c.append(t);
+  if(posters()){const box=el("div",null,"art"),img=poster(f);if(img){img.loading="eager";box.append(img)}c.append(box)}
+  c.append(el("div",f.year||"","mute"),el("h2",f.title),el("div",f.director,"mute director"));
+  if(f.hook)c.append(el("p",f.hook,"hook"));
+  const t=el("div");[...f.genres,...f.themes].forEach(x=>t.append(el("span",x,"tag")));c.append(t);preload();
 }
 function answer(status){
   if(!ready||!queue.length)return;
   const f=queue.shift();history.push(f);put(clean({...f,status}));say("");draw();
-  if(queue.length<4&&history.length>7)more();
+  if(queue.length<8&&history.length>7)more(true);
 }
 $("bYes").onclick=()=>answer("seen");$("bNo").onclick=()=>answer("no");$("bMaybe").onclick=()=>answer("unsure");
 $("bUndo").onclick=()=>{const f=history.pop();if(!f)return;drop(f);queue.unshift(f);draw()};
-$("bMore").onclick=more;
+$("bMore").onclick=()=>more();
 let x0=null,dx=0;const sw=$("swipe");
 sw.onpointerdown=e=>{x0=e.clientX;dx=0;sw.setPointerCapture(e.pointerId)};
-sw.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;sw.style.transform=`translateX(${dx}px) rotate(${dx/30}deg)`};
-sw.onpointerup=()=>{if(x0==null)return;x0=null;if(Math.abs(dx)>90)answer(dx>0?"seen":"no");else sw.style.transform=""};
-sw.onpointercancel=()=>{x0=null;sw.style.transform=""};
+sw.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;sw.style.transform=`translateX(${dx}px) rotate(${dx/30}deg)`;tint(dx)};
+sw.onpointerup=()=>{if(x0==null)return;x0=null;if(Math.abs(dx)>90)answer(dx>0?"seen":"no");else{sw.style.transform="";tint(0)}};
+sw.onpointercancel=()=>{x0=null;sw.style.transform="";tint(0)};
 addEventListener("keydown",e=>{if($("swipeView").hidden)return;if(e.key==="ArrowRight")answer("seen");if(e.key==="ArrowLeft")answer("no")});
 
 /* seen list */
@@ -377,7 +394,7 @@ $("file").onchange=async e=>{
   }catch{say("That file is not a valid backup.")}
   e.target.value="";
 };
-$("bKey").onclick=()=>{local.set("tmdbKey",$("key").value.trim());looked.clear();say("Key saved.");draw()};
+$("bKey").onclick=()=>{local.set("tmdbKey",$("key").value.trim());looked.clear();say("Key saved.");draw();preload()};
 
 draw();
 (async()=>{
