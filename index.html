@@ -81,16 +81,11 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 #bUndo{display:flex;margin:-4px auto 0;padding:6px 16px;font-size:13px}
 .stamp.unsure{bottom:auto;top:22px;left:50%;transform:translateX(-50%);color:var(--gold)}
 h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.info{position:relative;cursor:pointer;text-align:center}
-.info .hero img,.info .hero .blank{width:72%}
-.info.open .hero img,.info.open .hero .blank{width:34%}
-.info h2{margin:6px 0 0}.info p{text-align:left}
-.info .toggler{position:absolute;top:10px;right:10px;z-index:1;width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow)}
-.info .toggler .ic{margin:auto;display:block}
-.dots{position:absolute;top:10px;right:10px;z-index:2;width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow)}
-.dots .ic{display:block;margin:auto;stroke-width:3.5}
-.pop{position:absolute;top:56px;right:10px;z-index:2;display:flex;flex-direction:column;min-width:220px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
-.pop button{border:0;text-align:left;padding:12px}
+#swipe.open .art{flex:0 0 36%}
+#swipe.open .hook{-webkit-line-clamp:8}
+#swipe.open .tags{max-height:88px}
+.toggler{position:absolute;top:10px;right:10px;z-index:1;width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow)}
+.toggler .ic{display:block;margin:auto}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -479,14 +474,20 @@ function tint(x,y=0){
   sw.style.boxShadow=w?`inset 0 0 0 999px rgba(${SHADE[w][0]},${a*.3})`:"";
   sw.querySelectorAll(".stamp").forEach(e=>e.style.opacity=w&&e.matches(SHADE[w][1])?a:0);
 }
+let openCard="";
+function toggleCard(){const f=queue[0];if(!f||leaving)return;openCard=openCard===idOf(f)?"":idOf(f);draw()}
 function draw(){
   const f=queue[0];sw.style.transition=sw.style.transform=sw.style.boxShadow="";sw.replaceChildren();
+  const open=!!f&&openCard===idOf(f);sw.classList.toggle("open",open);
   if(!f){sw.append(el("p",!ready?"Loading…":"Finding more films…","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
   const tags=el("div",null,"tags");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));
   sw.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute clamp director"));
-  if(f.hook)sw.append(el("p",f.hook,"clamp hook"));
-  sw.append(tags,el("div","SEEN","stamp yes"),el("div","NOPE","stamp no"),el("div","TO WATCH","stamp want"),el("div","UNSURE","stamp unsure"));
+  if(open&&f.hook)sw.append(el("p",f.hook,"clamp hook"));
+  const more=el("button",null,"toggler");more.append(icon(open?"close":"expand"));
+  more.setAttribute("aria-label",open?"Hide details":"Show details");more.setAttribute("aria-expanded",open);more.onclick=toggleCard;
+  if(open)sw.append(tags);
+  sw.append(more,el("div","SEEN","stamp yes"),el("div","NOPE","stamp no"),el("div","TO WATCH","stamp want"),el("div","UNSURE","stamp unsure"));
   preload();
 }
 function answer(status){
@@ -506,11 +507,12 @@ $("bMore").onclick=()=>more();
 $("bWant").onclick=()=>answer("want");
 /* refill by itself; the Claude-hosted copy waits for a first swipe */
 function topUp(){if(queue.length<8&&(useTmdb()||history.length))more(true)}
-sw.onpointerdown=e=>{if(leaving||!queue.length)return;x0=e.clientX;y0=e.clientY;dx=dy=0;sw.style.transition="";sw.setPointerCapture(e.pointerId)};
+sw.onpointerdown=e=>{if(leaving||!queue.length||e.target.closest("button"))return;x0=e.clientX;y0=e.clientY;dx=dy=0;sw.style.transition="";sw.setPointerCapture(e.pointerId)};
 sw.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;dy=e.clientY-y0;sw.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/30}deg)`;tint(dx,dy)};
 function release(cancel){
   if(x0==null)return;x0=null;
-  if(!cancel&&Math.max(Math.abs(dx),Math.abs(dy))>90)answer(way(dx,dy));
+  if(!cancel&&Math.hypot(dx,dy)<8){sw.style.transform="";toggleCard()}
+  else if(!cancel&&Math.max(Math.abs(dx),Math.abs(dy))>90)answer(way(dx,dy));
   else{sw.style.transition="transform .2s";sw.style.transform="";tint(0)}
 }
 sw.onpointerup=()=>release();sw.onpointercancel=()=>release(true);
@@ -679,17 +681,6 @@ function wantButtons(f,after){
   row.append(toggle("I've seen it",false,()=>{f.status="seen";put(f)},after),toggle("Remove from To watch",false,()=>{f.status="no";put(f)},after));
   return row;
 }
-let expanded=false;
-/* Explore view of a film: big poster, tap the card for synopsis and tags */
-function infoCard(f,hero,meta,marks){
-  const c=el("div",null,"card info"+(expanded?" open":"")),b=el("button",null,"toggler");
-  b.setAttribute("aria-label",expanded?"Hide details":"Show details");b.setAttribute("aria-expanded",expanded);
-  b.append(icon(expanded?"close":"expand"));
-  c.append(b,hero,el("h2",f.title),meta,marks);
-  if(expanded){if(f.hook)c.append(el("p",f.hook));c.append(tagList(f))}
-  c.onclick=()=>{expanded=!expanded;filmPage()}; // the button's click bubbles up to here
-  return c;
-}
 function filmPage(){
   const f=films[current];if(!f)return;
   $("title").textContent=f.title;
@@ -698,12 +689,8 @@ function filmPage(){
   const redo=()=>{f.status==="no"?goBack():filmPage()};
   const meta=el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),
     marks=el("div",[f.status==="unsure"?"unsure":f.rating,...f.extra.map(x=>EMOJI[x])].filter(Boolean).join(" "),"stars");
-  const exploring=fromView==="exploreView"&&f.status!=="want";
-  const top=exploring?[infoCard(f,hero,meta,marks)]:[hero,el("h2",f.title),meta,marks,...(f.hook?[el("p",f.hook)]:[])];
-  let bottom;
-  if(f.status==="want")bottom=[wantButtons(f,redo),tagList(f)];
-  else bottom=[editButton(),...(editing?editor(f,redo).slice(exploring?1:0):exploring?[]:[tagList(f)])];
-  $("detail").replaceChildren(...top,...bottom);
+  $("detail").replaceChildren(hero,el("h2",f.title),meta,marks,...(f.hook?[el("p",f.hook)]:[]),
+    ...(f.status==="want"?[wantButtons(f,redo),tagList(f)]:[editButton(),...(editing?editor(f,redo):[tagList(f)])]));
   $("similarBox").hidden=fromView!=="exploreView";
   if(fromView!=="exploreView")return;
   const others=seenFilms().filter(x=>idOf(x)!==current);
@@ -714,13 +701,13 @@ function filmPage(){
 }
 function openFilm(id){
   if($("filmView").hidden){backTo=window.scrollY;fromView=["seenView","watchView"].find(v=>!$(v).hidden)||"exploreView"}else stack.push(current);
-  editing=false;expanded=false;
+  editing=false;
   current=id;
   try{window.history.pushState({film:1},"");pushed++}catch{}
   show("filmView");
 }
 function goBack(){
-  editing=false;expanded=false;if(stack.length){current=stack.pop();show("filmView")}
+  editing=false;if(stack.length){current=stack.pop();show("filmView")}
   else{current=null;show(fromView);scrollTo(0,backTo)}
 }
 $("bBack").onclick=()=>{if(pushed)window.history.back();else goBack()};
