@@ -138,6 +138,7 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   <button id="bBack" class="iconed" data-icon="back">Back</button>
   <div id="detail"></div>
   <div id="similarBox">
+    <div class="row"><button id="bSimilar" style="flex:1">Add more Find suggestions like this</button></div>
     <h3 style="margin-top:18px">Similar films you've seen</h3>
     <div id="similar" class="grid"></div>
   </div>
@@ -153,13 +154,13 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 <section id="moreView" hidden>
   <div class="card panel">
-    <h3>Ask Claude for suggestions</h3>
+    <h3>Add Find suggestions</h3>
     <p class="mute">1. Copy the prompt and paste it into a Claude chat.<br>2. Paste Claude's reply below.</p>
     <input id="mood" placeholder="Optional wish, e.g. weird 80s animation">
     <div class="row"><button id="bPrompt">Copy prompt</button></div>
     <textarea id="promptOut" rows="4" readonly hidden></textarea>
     <textarea id="reply" rows="4" placeholder="Paste Claude's reply here"></textarea>
-    <div class="row"><button id="bPaste">Add to swipe queue</button></div>
+    <div class="row"><button id="bPaste">Add to Find</button></div>
   </div>
   <div class="card panel">
     <h3>Backup</h3>
@@ -405,6 +406,35 @@ async function more(auto){
   }catch(e){say("Suggestions failed: "+(e.message||e.code))}
   busy=false;$("bMore").disabled=false;$("bMore").textContent="Get more suggestions";redraw();
 }
+
+/* new films to swipe, based on the one being viewed */
+async function addSimilar(){
+  const f=films[current];if(!f||!ready)return;
+  if(!useTmdb()&&!sample){say(hosted()?"Suggestions are unavailable here.":"Add a TMDB key in Settings first.");return}
+  const b=$("bSimilar");b.disabled=true;say("Finding films like "+f.title+"…",true);
+  try{
+    let list;
+    if(useTmdb()){
+      const id=f.tmdb||(await search(f))?.id;
+      if(!id)throw new Error("TMDB doesn't have this film");
+      let res=(await tmdb(`/movie/${id}/recommendations`)).results;
+      if(!res.length)res=(await tmdb(`/movie/${id}/similar`)).results;
+      const fresh=res.filter(m=>{const x={title:m.title,year:yearOf(m),tmdb:m.id};return !known(x)&&!queued(x)}).slice(0,12);
+      list=(await Promise.allSettled(fresh.map(m=>details(m.id)))).map(x=>x.value).filter(Boolean);
+    }else{
+      const skip=Object.values(films).concat(queue).map(x=>x.title).slice(-600);
+      const out=await sample.json(`Suggest 12 real feature films similar to "${f.title}" (${f.year}).
+Never include any of these: ${JSON.stringify(skip)}
+Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
+      list=Array.isArray(out)?out:[];
+    }
+    const add=addToQueue(list,true);
+    inbox=add.concat(inbox);local.set("inbox",inbox);
+    say(add.length?add.length+" films added to Find":"No new films like this one.");
+  }catch(e){say("Suggestions failed: "+(e.message||e.code))}
+  b.disabled=false;
+}
+$("bSimilar").onclick=addSimilar;
 
 /* posters */
 const warmed=new Map(), looked=new Set();
