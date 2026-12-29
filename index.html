@@ -9,7 +9,7 @@
 :root{--bg:#f5f2ec;--card:#fff;--ink:#1d1b18;--mute:#756e62;--line:#e4ddcf;--yes:#1f8f55;--no:#c8432f;--gold:#b7791f;--shadow:0 8px 28px rgba(40,30,10,.10)}
 @media(prefers-color-scheme:dark){:root{--bg:#121110;--card:#1e1c19;--ink:#f0ebe1;--mute:#a49d8f;--line:#35312b;--yes:#55c68c;--no:#ee7763;--gold:#e2a84b;--shadow:0 8px 28px rgba(0,0,0,.45)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0 auto;max-width:480px;padding:10px 14px 24px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;overflow-x:hidden}
+body{margin:0 auto;max-width:480px;padding:8px 10px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;overflow-x:hidden}
 button,input,textarea,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 button{cursor:pointer;touch-action:manipulation}button:active{transform:scale(.96)}button:disabled{opacity:.4}
 button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
@@ -21,7 +21,7 @@ nav button{flex:1;border:0;padding:8px;font-weight:600}
 .mute{color:var(--mute);font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:var(--shadow)}
 .panel{margin-bottom:12px}
-#swipe{position:relative;display:flex;flex-direction:column;height:clamp(400px,calc(100vh - 235px),640px);height:clamp(400px,calc(100dvh - 235px),640px);overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+#swipe{position:relative;display:flex;flex-direction:column;height:clamp(380px,calc(100vh - 154px),900px);height:clamp(380px,calc(100dvh - 154px),900px);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .art{flex:1;min-height:0;display:flex;justify-content:center;margin-bottom:8px}
 .art img,.art .blank{height:100%;aspect-ratio:2/3;max-width:100%;object-fit:cover;border-radius:12px;background:var(--line)}
 .art .blank{display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;font-weight:700;color:var(--mute)}
@@ -53,32 +53,28 @@ nav button{flex:1;border:0;padding:8px;font-weight:600}
 .iconed{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .badge .ic{width:12px;height:12px;vertical-align:-2px;margin:0 1px}
 .mode{display:flex;gap:4px;margin-bottom:8px}.mode button{flex:1;padding:7px;border-radius:99px;font-size:14px;font-weight:600}
-#swipe{height:clamp(380px,calc(100vh - 285px),620px);height:clamp(380px,calc(100dvh - 285px),620px)}
-#rank{position:relative;display:flex;flex-direction:column;height:clamp(320px,calc(100vh - 345px),600px);height:clamp(320px,calc(100dvh - 345px),600px);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#rank{position:relative;display:flex;flex-direction:column;height:clamp(320px,calc(100vh - 212px),900px);height:clamp(320px,calc(100dvh - 212px),900px);overflow:hidden;user-select:none;-webkit-user-select:none}
 #rank h2{margin:0;font-size:20px;line-height:1.2;-webkit-line-clamp:1}
 #rank .stamp{left:50%;transform:translateX(-50%) rotate(-6deg);white-space:nowrap}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid4 button{height:64px;padding:0 2px;font-weight:700;border-width:2px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
-.emoji{height:52px;padding:0;line-height:1;font-size:26px;border-width:2px;filter:grayscale(1);opacity:.65}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid4 button{height:56px;padding:0 2px;font-weight:700;border-width:2px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 0}
+.emoji{height:44px;padding:0;line-height:1;font-size:26px;border-width:2px;filter:grayscale(1);opacity:.65}
 .emoji.on{filter:none;opacity:1;background:var(--card);border-color:var(--gold);box-shadow:inset 0 0 0 100px rgba(214,158,46,.22)}
-.small{display:flex;justify-content:space-between;gap:8px;margin-top:8px}.small button{font-size:13px;padding:8px 10px}
-header{display:flex;align-items:center;gap:12px;margin-bottom:10px}header h1{margin:0;font-size:20px}
-#bMenu{padding:8px 10px;line-height:0}
+.small{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.small button{font-size:12px;padding:5px 10px;border-radius:99px}.small .ic{width:14px;height:14px}
+#rank,#swipe{padding:8px}#rank .art,#swipe .art{margin-bottom:6px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:6px}header h1{margin:0;font-size:18px}header button{padding:6px 10px;font-size:14px}
+header #bMenu{padding:6px 8px;line-height:0}
 .shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10}
 nav{position:fixed;top:0;bottom:0;left:0;width:min(78vw,300px);z-index:11;display:flex;flex-direction:column;gap:4px;padding:18px 12px;background:var(--card);box-shadow:var(--shadow);overflow-y:auto}
 nav strong{padding:0 12px 12px;font-size:22px}
 nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;font-weight:600}
 .sheet{position:fixed;left:0;right:0;top:12vh;max-width:440px;margin:0 auto;z-index:11;width:calc(100% - 28px)}
-#swipe{height:clamp(380px,calc(100vh - 230px),640px);height:clamp(380px,calc(100dvh - 230px),640px)}
-#rank{height:clamp(320px,calc(100vh - 280px),640px);height:clamp(320px,calc(100dvh - 280px),640px);touch-action:auto}
-#swipe{height:clamp(400px,calc(100vh - 150px),680px);height:clamp(400px,calc(100dvh - 150px),680px);touch-action:none}
-.acts{grid-template-columns:48px 1fr 48px 48px 1fr;gap:7px}.acts button{min-height:52px;padding:10px 2px}
+.acts{grid-template-columns:48px 1fr 48px 48px 1fr;gap:7px}.acts button{min-height:48px;padding:8px 2px}
 .stamp.want{top:auto;bottom:30%;left:50%;transform:translateX(-50%);color:#2a7fc1;white-space:nowrap}
 #bAddTop{margin-left:auto}
 .quiet{display:block;margin:56px auto 0;border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline}
-#swipe{height:clamp(380px,calc(100vh - 195px),660px);height:clamp(380px,calc(100dvh - 195px),660px)}
-.acts{grid-template-columns:1fr 52px 52px 1fr}
-#bUndo{display:flex;margin:-4px auto 0;padding:6px 16px;font-size:13px}
+.acts{grid-template-columns:1fr 52px 52px 1fr;margin:8px 0 6px}
+#bUndo{display:flex;margin:0 auto;padding:4px 14px;font-size:12px;border-radius:99px}#bUndo .ic{width:14px;height:14px}
 .stamp.unsure{bottom:auto;top:22px;left:50%;transform:translateX(-50%);color:var(--gold)}
 h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #swipe.open .art{flex:0 0 36%}
@@ -125,9 +121,9 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 <section id="rankView" hidden>
   <div id="rank" class="card"></div>
   <div id="rankActs">
-    <div class="grid4" id="rankRate" style="margin-top:10px"></div>
+    <div class="grid4" id="rankRate" style="margin-top:8px"></div>
     <div class="pair" id="rankExtra"></div>
-    <div class="small"><button id="rUndo" class="iconed" data-icon="undo" disabled>Undo</button><button id="rSkip" class="iconed" data-icon="skip">Skip</button></div>
+    <div class="small"><button id="rUndo" class="iconed" data-icon="undo" disabled>Undo</button><span id="rLeft" class="mute"></span><button id="rSkip" class="iconed" data-icon="skip">Skip</button></div>
   </div>
 </section>
 
@@ -548,6 +544,7 @@ function extraActions(f){
 rc.onclick=e=>{if(rankMenu&&!e.target.closest("button")){rankMenu=false;drawRank()}};
 function drawRank(){
   const todo=unranked(),f=todo[0];
+  $("rLeft").textContent=todo.length?todo.length+" left":"";
   rc.style.transition=rc.style.transform="";rc.replaceChildren();$("rankActs").hidden=!f&&!rankUndo.length;
   $("rUndo").disabled=!rankUndo.length;$("rSkip").disabled=!f;
   $("rankRate").replaceChildren(...RATINGS.map(r=>{const b=el("button",r);b.style.borderColor=b.style.color=COLORS[r];b.disabled=!f;b.onclick=()=>rate(r);return b}));
@@ -558,7 +555,7 @@ function drawRank(){
   if(!f){rc.append(el("p",ready?"Everything you've seen is ranked.":"Loading…","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
   rc.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute clamp director"),
-    el("div",todo.length+" left","mute"),...extraActions(f));
+    ...extraActions(f));
   todo.slice(0,6).forEach(x=>{warm(x);findPoster(x,()=>{warm(x);if(ranking&&!rBusy&&unranked()[0]===x)drawRank()})});
 }
 function rankAct(change,dx=0,dy=0){
