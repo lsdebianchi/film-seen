@@ -127,7 +127,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 
 <section id="seenView" hidden>
   <div class="row"><button class="addOpen" style="flex:1">+ Add film</button></div>
-  <input id="q" type="search" placeholder="Search title, director, theme, note…">
+  <input id="q" type="search" placeholder="Search title, director, theme…">
   <div class="row nowrap"><select id="fRating"></select><select id="fTag"></select></div>
   <p id="total" class="mute"></p>
   <div id="list"></div>
@@ -286,7 +286,7 @@ Casablanca|1942|Michael Curtiz|romance, drama|war, sacrifice
 Fight Club|1999|David Fincher|drama, thriller|identity
 Everything Everywhere All at Once|2022|Daniel Kwan, Daniel Scheinert|sci-fi, comedy|multiverse, family`);
 
-const films={}; let queue=[], history=[], inbox=[], store, sample=null, downloads=null, openId=null, busy=false, ready=false, stale=false, leaving=false;
+const films={}; let queue=[], history=[], inbox=[], store, sample=null, downloads=null, busy=false, ready=false, stale=false, leaving=false;
 const norm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"");
 const idOf=f=>(norm(f.title)||"film")+"-"+(f.year||0);
 const known=f=>films[idOf(f)]||Object.values(films).some(x=>(f.tmdb&&x.tmdb===f.tmdb)||(norm(x.title)===norm(f.title)&&Math.abs((x.year||0)-(f.year||0))<=1));
@@ -493,7 +493,7 @@ function list(){
   options($("fTag"),"Any tag",[...new Set(seen.flatMap(allTags))].sort());
   const q=$("q").value.toLowerCase(),r=$("fRating").value,t=$("fTag").value;
   const rows=seen.filter(f=>(r==="unsure"?f.status==="unsure":!r||(f.status==="seen"&&(r==="unrated"?!f.rating:f.rating===r)))
-    &&(!t||allTags(f).includes(t))&&(!q||[f.title,f.director,f.year,f.note,...allTags(f)].join(" ").toLowerCase().includes(q)))
+    &&(!t||allTags(f).includes(t))&&(!q||[f.title,f.director,f.year,...allTags(f)].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>a.title.localeCompare(b.title));
   const left=seen.filter(f=>f.status==="seen"&&!f.rating).length;
   $("total").textContent=rows.length+" shown · "+left+" still to rate";
@@ -508,9 +508,8 @@ function row(f){
   const sub=el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute");
   const marks=el("div",[f.status==="unsure"?"unsure":f.rating,...f.extra].filter(Boolean).join(" · "),"stars");
   text.append(el("strong",f.title),sub,marks);head.append(img,text);
-  head.onclick=()=>{openId=openId===id?null:id;list()};d.append(head);
-  if(openId!==id){if(f.status==="seen"&&!f.rating)d.append(rateRow(f,list));return d}
-  d.append(...editor(f,list));return d;
+  head.onclick=()=>openFilm(id);d.append(head);
+  return d;
 }
 function toggle(label,on,fn,after){const b=el("button",label,on?"on":"");b.onclick=()=>{fn();after()};return b}
 function rateRow(f,after){
@@ -522,12 +521,11 @@ function editor(f,after){
   const ex=el("div",null,"row rate");EXTRA.forEach(x=>ex.append(toggle(EMOJI[x]+" "+x,f.extra.includes(x),()=>{f.extra=f.extra.includes(x)?f.extra.filter(y=>y!==x):[...f.extra,x];put(f)},after)));
   const mine=el("input");mine.placeholder="My tags, comma separated";mine.value=f.mine.join(", ");
   mine.onchange=()=>{f.mine=mine.value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);put(f)};
-  const note=el("textarea");note.placeholder="Note: who would I recommend it to?";note.value=f.note;note.onchange=()=>{f.note=note.value;put(f)};
   const tags=el("div");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));
   const end=el("div",null,"row");
   if(f.status==="unsure")end.append(toggle("Yes, I've seen it",false,()=>{f.status="seen";put(f)},after));
   end.append(toggle("Remove (not seen)",false,()=>{f.status="no";put(f)},after));
-  return[tags,rateRow(f,after),ex,mine,note,end];
+  return[tags,rateRow(f,after),ex,mine,end];
 }
 
 /* explore */
@@ -571,7 +569,7 @@ function explore(){
   $("chips").replaceChildren(...chips.map(t=>toggle(t,boosted.has(t),()=>boosted.has(t)?boosted.delete(t):boosted.add(t),explore)));
   options($("xTag"),"Prioritise another tag…",Object.keys(counts).sort());
   const words=$("xq").value.toLowerCase().split(/\s+/).filter(Boolean);
-  const hay=f=>[f.title,f.director,f.year,f.year?Math.floor(f.year/10)*10+"s":"",f.note,f.hook,...tagsOf(f),...allTags(f)].join(" ").toLowerCase();
+  const hay=f=>[f.title,f.director,f.year,f.year?Math.floor(f.year/10)*10+"s":"",f.hook,...tagsOf(f),...allTags(f)].join(" ").toLowerCase();
   const found=all.filter(f=>{const h=hay(f);return words.every(w=>h.includes(w))});
   const hits=f=>tagsOf(f).filter(t=>boosted.has(t)).length;
   const ranked=[...found].sort((a,b)=>hits(b)-hits(a)||quality(b)-quality(a)||dice(a)-dice(b));
@@ -587,20 +585,17 @@ function similarity(a,b){
   if(n&&a.year&&Math.abs(a.year-b.year)<=5)n+=.5;
   return n;
 }
-let editOpen=false;
-/* keep ratings in view and fold the rest away, so similar films are close */
-function compact(f,after){
-  const [tags,rate,ex,mine,note,end]=editor(f,after), more=el("details");
-  more.open=editOpen;more.ontoggle=()=>editOpen=more.open;
-  more.append(el("summary","Note, my tags, remove","mute"),mine,note,end);
-  return[tags,rate,ex,more];
-}
+let editing=false, fromView="exploreView";
+function tagList(f){const t=el("div");[...f.genres,...f.themes,...f.mine].forEach(x=>t.append(el("span",x,"tag")));return t}
+function editButton(){const b=el("button",editing?"Done":"Edit",editing?"on":"");b.style.margin="8px 0";b.onclick=()=>{editing=!editing;filmPage()};return b}
 function filmPage(){
   const f=films[current];if(!f)return;
   const hero=el("div",null,"hero"), img=poster(f,"");hero.append(img);
   findPoster(f,filmPage);
   const redo=()=>{f.status==="no"?goBack():filmPage()};
-  $("detail").replaceChildren(hero,el("h2",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),...(f.hook?[el("p",f.hook)]:[]),...compact(f,redo));
+  $("detail").replaceChildren(hero,el("h2",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),
+    el("div",[f.status==="unsure"?"unsure":f.rating,...f.extra.map(x=>EMOJI[x])].filter(Boolean).join(" "),"stars"),
+    ...(f.hook?[el("p",f.hook)]:[]),editButton(),...(editing?editor(f,redo):[tagList(f)]));
   const others=seenFilms().filter(x=>idOf(x)!==current);
   const ranked=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0&&o.x.rating!=="bad")
     .sort((a,b)=>(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
@@ -608,14 +603,15 @@ function filmPage(){
   if(!ranked.length)$("similar").append(el("p","Nothing similar yet.","mute"));
 }
 function openFilm(id){
-  if($("filmView").hidden)backTo=window.scrollY;else stack.push(current);
+  if($("filmView").hidden){backTo=window.scrollY;fromView=$("seenView").hidden?"exploreView":"seenView"}else stack.push(current);
+  editing=false;
   current=id;
   try{window.history.pushState({film:1},"");pushed++}catch{}
   show("filmView");
 }
 function goBack(){
-  if(stack.length){current=stack.pop();show("filmView")}
-  else{current=null;show("exploreView");scrollTo(0,backTo)}
+  editing=false;if(stack.length){current=stack.pop();show("filmView")}
+  else{current=null;show(fromView);scrollTo(0,backTo)}
 }
 $("bBack").onclick=()=>{if(pushed)window.history.back();else goBack()};
 addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden)goBack()});
@@ -710,8 +706,8 @@ async function exportFile(filename,data){
 $("bJson").onclick=()=>exportFile("films.json",JSON.stringify(Object.values(films),null,1));
 $("bCsv").onclick=()=>{
   const cell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
-  const rows=Object.values(films).filter(f=>f.status==="seen").map(f=>[f.title,f.year,f.director,f.rating,[...f.extra,...f.mine].join("; "),f.genres.join("; "),f.themes.join("; "),f.note].map(cell).join(","));
-  exportFile("films.csv",["Title,Year,Director,MyRating,MyTags,Genres,Themes,Note",...rows].join("\n"));
+  const rows=Object.values(films).filter(f=>f.status==="seen").map(f=>[f.title,f.year,f.director,f.rating,[...f.extra,...f.mine].join("; "),f.genres.join("; "),f.themes.join("; ")].map(cell).join(","));
+  exportFile("films.csv",["Title,Year,Director,MyRating,MyTags,Genres,Themes",...rows].join("\n"));
 };
 $("file").onchange=async e=>{
   if(!ready)return;
