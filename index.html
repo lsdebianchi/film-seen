@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Films I've Seen</title>
+<meta name="claude:search" content="A personal film database. Swipe cards to mark films seen or not seen, then rate and tag the seen ones and filter them when recommending films to others.">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1d1b18;--mute:#6d675d;--line:#ddd6c8;--acc:#b4442f;--yes:#2e7d55}
+@media(prefers-color-scheme:dark){:root{--bg:#161513;--card:#22201d;--ink:#eee9df;--mute:#a29b8e;--line:#38342e;--acc:#e0735c;--yes:#5cbd8b}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:520px;padding:12px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+button.on{background:var(--ink);color:var(--bg)}
+input,textarea,select{width:100%}
+nav{display:flex;gap:6px;margin-bottom:12px}nav button{flex:1}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+#swipe{min-height:330px;touch-action:pan-y;user-select:none;cursor:grab}
+#swipe h2{margin:6px 0;font-size:28px;line-height:1.15}
+#swipe img{display:block;max-height:300px;max-width:100%;margin:0 auto 10px;border-radius:8px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:1px 9px;margin:2px;font-size:13px}
+.acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+.acts button{padding:16px 4px}
+.film{margin-bottom:8px;padding:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<nav><button data-v="swipeView" class="on">Swipe</button><button data-v="seenView">Seen (<span id="count">0</span>)</button><button data-v="moreView">Add / Backup</button></nav>
+<p id="msg" class="mute" role="status">Loading your films…</p>
+
+<section id="swipeView">
+  <div id="swipe" class="card"></div>
+  <div class="acts">
+    <button id="bNo">← Not seen</button><button id="bMaybe">Not sure</button><button id="bYes" style="color:var(--yes)">Seen →</button>
+  </div>
+  <div class="row"><button id="bUndo">Undo</button><button id="bMore">Get similar films</button></div>
+</section>
+
+<section id="seenView" hidden>
+  <input id="q" placeholder="Search title, director, theme, note…">
+  <div class="row"><select id="fRating"></select><select id="fTag"></select></div>
+  <div id="list"></div>
+</section>
+
+<section id="moreView" hidden>
+  <h3>Add a film you remember</h3>
+  <input id="aTitle" placeholder="Title"><div class="row"><input id="aYear" inputmode="numeric" placeholder="Year (optional)"></div>
+  <button id="bAdd">Add as seen</button>
+  <h3>Backup</h3>
+  <div class="row"><button id="bJson">Export JSON</button><button id="bCsv">Export CSV</button></div>
+  <p class="mute">Import a JSON backup:</p><input type="file" id="file" accept=".json,application/json">
+  <div id="tmdbBox" hidden>
+    <h3>TMDB key (downloaded version)</h3>
+    <input id="key" placeholder="TMDB API key (v3)"><div class="row"><button id="bKey">Save key</button></div>
+    <p class="mute">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  </div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const RATINGS=["bad","meh","cool","fantastic"], EXTRA=["interesting","evergreen"];
+// title|year|director|genres|themes
+const parse=text=>text.split("\n").map(l=>{const[title,year,director,g,t]=l.split("|");return{title,year:+year,director,genres:g.split(", "),themes:t.split(", ")}});
+const FAVS=[];
+const SEED=parse(`Coraline|2009|Henry Selick|animation, stop motion|parallel world
+Howl's Moving Castle|2004|Hayao Miyazaki|animation, fantasy|war
+Labyrinth|1986|Jim Henson|fantasy, puppetry|quest
+Pan's Labyrinth|2006|Guillermo del Toro|fantasy, war|childhood
+Inception|2010|Christopher Nolan|sci-fi, thriller|dreams
+Shrek|2001|Andrew Adamson, Vicky Jenson|animation, comedy|fairy tale
+Eternal Sunshine of the Spotless Mind|2004|Michel Gondry|romance, sci-fi|memory
+Arrival|2016|Denis Villeneuve|sci-fi|first contact, language
+My Life as a Courgette|2016|Claude Barras|animation, stop motion, Swiss|childhood
+Akira|1988|Katsuhiro Otomo|animation, sci-fi|post-apocalypse
+2001: A Space Odyssey|1968|Stanley Kubrick|sci-fi|space, AI
+The Dark Knight|2008|Christopher Nolan|action, crime|chaos
+Fantastic Mr. Fox|2009|Wes Anderson|animation, stop motion|caper
+Children of Men|2006|Alfonso Cuarón|sci-fi, thriller|dystopia
+Finding Nemo|2003|Andrew Stanton|animation, family|journey
+The Truman Show|1998|Peter Weir|comedy, drama|simulated reality
+Blade Runner|1982|Ridley Scott|sci-fi, noir|AI
+Blade Runner 2049|2017|Denis Villeneuve|sci-fi|AI, identity
+Ghost in the Shell|1995|Mamoru Oshii|animation, sci-fi|AI, identity
+Perfect Blue|1997|Satoshi Kon|animation, thriller|identity
+The Lives of Others|2006|Florian Henckel von Donnersmarck|drama, thriller|surveillance
+The Look of Silence|2014|Joshua Oppenheimer|documentary|genocide, memory
+Jurassic Park|1993|Steven Spielberg|adventure, sci-fi|science gone wrong
+Harry Potter and the Prisoner of Azkaban|2004|Alfonso Cuarón|fantasy|coming of age
+Monsters, Inc.|2001|Pete Docter|animation, comedy|friendship
+WALL-E|2008|Andrew Stanton|animation, sci-fi|environment
+The Incredibles|2004|Brad Bird|animation, action|family
+The Lion King|1994|Roger Allers, Rob Minkoff|animation, musical|coming of age
+The Iron Giant|1999|Brad Bird|animation, sci-fi|friendship
+My Neighbor Totoro|1988|Hayao Miyazaki|animation, family|childhood
+Nausicaä of the Valley of the Wind|1984|Hayao Miyazaki|animation, fantasy|environment
+Pirates of the Caribbean: The Curse of the Black Pearl|2003|Gore Verbinski|adventure|pirates
+Avatar|2009|James Cameron|sci-fi, adventure|environment
+The Prestige|2006|Christopher Nolan|mystery, thriller|rivalry, magic
+Memento|2000|Christopher Nolan|thriller|revenge, memory
+Ex Machina|2014|Alex Garland|sci-fi, thriller|AI
+Annihilation|2018|Alex Garland|sci-fi, horror|mutation
+Moon|2009|Duncan Jones|sci-fi|isolation, identity
+Her|2013|Spike Jonze|romance, sci-fi|AI, loneliness
+Being John Malkovich|1999|Spike Jonze|comedy, fantasy|identity
+The Science of Sleep|2006|Michel Gondry|comedy, romance|dreams
+Donnie Darko|2001|Richard Kelly|sci-fi, thriller|time travel
+Brazil|1985|Terry Gilliam|sci-fi, satire|dystopia
+The Fifth Element|1997|Luc Besson|sci-fi, action|space
+Gattaca|1997|Andrew Niccol|sci-fi|genetics
+The Fountain|2006|Darren Aronofsky|fantasy, drama|mortality
+Under the Skin|2013|Jonathan Glazer|sci-fi|alien
+Stalker|1979|Andrei Tarkovsky|sci-fi|spiritual quest
+El Topo|1970|Alejandro Jodorowsky|western, surrealism|spiritual quest
+Mulholland Drive|2001|David Lynch|mystery, surrealism|dreams
+The Lobster|2015|Yorgos Lanthimos|dark comedy|dystopia
+Poor Things|2023|Yorgos Lanthimos|fantasy, comedy|self-discovery
+The Shape of Water|2017|Guillermo del Toro|fantasy, romance|outsiders
+Isle of Dogs|2018|Wes Anderson|animation, stop motion|loyalty
+Kubo and the Two Strings|2016|Travis Knight|animation, stop motion|quest
+Mary and Max|2009|Adam Elliot|animation, claymation|friendship
+The Triplets of Belleville|2003|Sylvain Chomet|animation|quest
+Persepolis|2007|Marjane Satrapi, Vincent Paronnaud|animation|revolution, coming of age
+Waltz with Bashir|2008|Ari Folman|animation, documentary|war, memory
+Spider-Man: Into the Spider-Verse|2018|Bob Persichetti, Peter Ramsey, Rodney Rothman|animation, action|coming of age
+Hero|2002|Zhang Yimou|martial arts|honor
+No Country for Old Men|2007|Joel Coen, Ethan Coen|thriller, western|fate
+The Big Lebowski|1998|Joel Coen, Ethan Coen|comedy|mistaken identity
+Fargo|1996|Joel Coen, Ethan Coen|crime, dark comedy|greed
+There Will Be Blood|2007|Paul Thomas Anderson|drama|greed
+In Bruges|2008|Martin McDonagh|dark comedy, crime|guilt
+The Banshees of Inisherin|2022|Martin McDonagh|drama, dark comedy|friendship
+Django Unchained|2012|Quentin Tarantino|western|revenge
+Inglourious Basterds|2009|Quentin Tarantino|war|revenge
+Se7en|1995|David Fincher|thriller|serial killer
+The Social Network|2010|David Fincher|drama|tech, ambition
+Whiplash|2014|Damien Chazelle|drama, music|obsession
+Birdman|2014|Alejandro G. Iñárritu|dark comedy|art, ego
+Into the Wild|2007|Sean Penn|adventure, biography|freedom
+The Secret Life of Walter Mitty|2013|Ben Stiller|adventure, comedy|daydreams
+Lost in Translation|2003|Sofia Coppola|drama, romance|loneliness
+Little Miss Sunshine|2006|Jonathan Dayton, Valerie Faris|comedy, road movie|family
+The Intouchables|2011|Olivier Nakache, Éric Toledano|comedy, drama|friendship
+La Haine|1995|Mathieu Kassovitz|drama|youth, violence
+Good Bye, Lenin!|2003|Wolfgang Becker|comedy, drama|reunification
+Run Lola Run|1998|Tom Tykwer|thriller|time loop
+The Swissmakers|1978|Rolf Lyssy|comedy, Swiss|immigration
+My Name Is Eugen|2005|Michael Steiner|family, Swiss|adventure
+More than Honey|2012|Markus Imhoof|documentary, Swiss|bees
+Exit Through the Gift Shop|2010|Banksy|documentary|street art
+Jodorowsky's Dune|2013|Frank Pavich|documentary|unmade film
+Samsara|2011|Ron Fricke|documentary|world
+Koyaanisqatsi|1982|Godfrey Reggio|documentary, experimental|technology
+Man on Wire|2008|James Marsh|documentary|high-wire
+The Princess Bride|1987|Rob Reiner|adventure, comedy|fairy tale
+Jaws|1975|Steven Spielberg|thriller, adventure|survival
+The Godfather|1972|Francis Ford Coppola|crime, drama|family, mafia
+Back to the Future|1985|Robert Zemeckis|sci-fi, comedy|time travel
+Pulp Fiction|1994|Quentin Tarantino|crime|nonlinear
+Spirited Away|2001|Hayao Miyazaki|animation, fantasy|coming of age
+The Matrix|1999|Lana Wachowski, Lilly Wachowski|sci-fi, action|simulated reality
+The Good, the Bad and the Ugly|1966|Sergio Leone|western|greed
+Alien|1979|Ridley Scott|horror, sci-fi|survival
+The Nightmare Before Christmas|1993|Henry Selick|animation, stop motion, musical|holidays
+Amélie|2001|Jean-Pierre Jeunet|comedy, romance|whimsy
+Oldboy|2003|Park Chan-wook|thriller|revenge
+Forrest Gump|1994|Robert Zemeckis|drama, comedy|American history
+City of God|2002|Fernando Meirelles|crime, drama|youth, gangs
+March of the Penguins|2005|Luc Jacquet|documentary, nature|survival
+Seven Samurai|1954|Akira Kurosawa|action, drama|honor
+Mad Max: Fury Road|2015|George Miller|action|post-apocalypse, chase
+Parasite|2019|Bong Joon-ho|thriller, dark comedy|class
+The Shining|1980|Stanley Kubrick|horror|isolation
+Toy Story|1995|John Lasseter|animation, family|friendship
+Kill Bill: Vol. 1|2003|Quentin Tarantino|action|revenge
+Titanic|1997|James Cameron|romance, drama|disaster
+Groundhog Day|1993|Harold Ramis|comedy, fantasy|time loop
+Unforgiven|1992|Clint Eastwood|western|revenge, violence
+Cinema Paradiso|1988|Giuseppe Tornatore|drama|nostalgia, cinema
+Chicken Run|2000|Peter Lord, Nick Park|animation, claymation, comedy|escape
+The Grand Budapest Hotel|2014|Wes Anderson|comedy|friendship, caper
+Get Out|2017|Jordan Peele|horror, thriller|race
+Casablanca|1942|Michael Curtiz|romance, drama|war, sacrifice
+Fight Club|1999|David Fincher|drama, thriller|identity
+Everything Everywhere All at Once|2022|Daniel Kwan, Daniel Scheinert|sci-fi, comedy|multiverse, family`);
+
+const films={}; let queue=[], history=[], store, sample=null, downloads=null, openId=null, busy=false, ready=false, stale=false;
+const norm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"");
+const idOf=f=>(norm(f.title)||"film")+"-"+(f.year||0);
+const known=f=>films[idOf(f)]||Object.values(films).some(x=>norm(x.title)===norm(f.title)&&Math.abs((x.year||0)-(f.year||0))<=1);
+const local={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
+const say=t=>{$("msg").textContent=t};
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+const strings=a=>Array.isArray(a)?a.map(String):[];
+function clean(f){return{title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,status:["seen","no","unsure"].includes(f.status)?f.status:"seen",rating:RATINGS.includes(f.rating)?f.rating:"",extra:strings(f.extra),mine:strings(f.mine),note:String(f.note||"")}}
+
+/* storage: Claude database when hosted, localStorage when downloaded */
+async function openStore(){
+  if(window.claude?.use){
+    const [db,user,s,d]=await Promise.all(["db","user","sample","downloads"].map(n=>claude.use(n)));
+    sample=s;downloads=d;
+    if(!db||!user) throw new Error("Saving is unavailable here. Sign in to Claude and reload.");
+    const uid=await user.id();if(!uid) throw new Error("Saving is unavailable here. Sign in to Claude and reload.");
+    const col=db.collection("data/users/"+uid);let chain=Promise.resolve();
+    const write=fn=>chain=chain.catch(()=>{}).then(fn); // one write at a time
+    return{load:async()=>{const snap=await col.get();stale=!!snap.metadata?.fromCache;return snap.docs.map(x=>x.data())},
+      save:f=>{const id=idOf(f),copy={...f};return write(()=>col.doc(id).set(copy))},
+      del:f=>{const id=idOf(f);return write(()=>col.doc(id).delete())}};
+  }
+  $("tmdbBox").hidden=false;$("key").value=local.get("tmdbKey","");
+  return{load:async()=>Object.values(local.get("films",{})),
+    save:async()=>local.set("films",films),del:async()=>local.set("films",films)};
+}
+function persist(p){p.catch(e=>say("Could not save: "+(e.message||e.code)+". Export a backup and reload."))}
+function put(f){films[idOf(f)]=f;persist(store.save(f));counts()}
+function drop(f){delete films[idOf(f)];persist(store.del(f));counts()}
+function counts(){$("count").textContent=Object.values(films).filter(f=>f.status==="seen").length}
+
+/* suggestions */
+function seeds(){const s=Object.values(films).filter(f=>f.status==="seen"&&f.rating!=="bad");
+  return s.sort(()=>Math.random()-.5).sort((a,b)=>RATINGS.indexOf(b.rating)-RATINGS.indexOf(a.rating)).slice(0,30)}
+async function fromClaude(){
+  const judged=Object.values(films).concat(queue).map(f=>f.title).slice(-600);
+  const out=await sample.json(`Suggest 25 real feature films this person has plausibly SEEN, to help them rebuild their watch history.
+About 15 close to the seen list (same director, era, country, genre or theme). About 10 widely watched films from other decades, countries and genres.
+Seen: ${JSON.stringify(seeds().map(f=>f.title+" ("+f.year+")"))}
+Never include any of these: ${JSON.stringify(judged)}
+Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":["include kind such as documentary, animation, claymation"],"themes":["e.g. revenge"],"hook":"one spoiler-free sentence that jogs the memory"}. Only include films whose facts you are sure of.`);
+  return Array.isArray(out)?out:[];
+}
+async function tmdb(path,params={}){
+  const r=await fetch("https://api.themoviedb.org/3"+path+"?"+new URLSearchParams({api_key:local.get("tmdbKey",""),...params}));
+  if(!r.ok) throw new Error("TMDB error "+r.status);return r.json();
+}
+async function details(id){
+  const m=await tmdb("/movie/"+id,{append_to_response:"credits,keywords"});
+  return{title:m.title,year:+(m.release_date||"").slice(0,4),director:m.credits.crew.filter(c=>c.job==="Director").map(c=>c.name).join(", "),
+    genres:m.genres.map(g=>g.name.toLowerCase()),themes:m.keywords.keywords.slice(0,8).map(k=>k.name),hook:m.overview,
+    poster:m.poster_path?"https://image.tmdb.org/t/p/w342"+m.poster_path:"",tmdb:m.id};
+}
+async function fromTmdb(){
+  let base=seeds()[Math.floor(Math.random()*Math.min(10,seeds().length))], id=base?.tmdb;
+  if(base&&!id) id=(await tmdb("/search/movie",{query:base.title,year:base.year})).results[0]?.id;
+  const lists=await Promise.all([id?tmdb(`/movie/${id}/recommendations`):{results:[]},
+    tmdb("/discover/movie",{sort_by:"vote_count.desc",page:1+Math.floor(Math.random()*25)})]);
+  const pick=lists.flatMap(l=>l.results.filter(m=>!known({title:m.title,year:+(m.release_date||"").slice(0,4)})).slice(0,12));
+  return Promise.all(pick.map(m=>details(m.id)));
+}
+async function more(){
+  if(busy||!ready)return;
+  const useTmdb=!window.claude?.use&&local.get("tmdbKey","");
+  if(!sample&&!useTmdb){say(window.claude?.use?"Suggestions are unavailable here.":"Add a TMDB key for more films.");return}
+  busy=true;$("bMore").disabled=true;say("Finding films…");draw();
+  try{
+    const got=(await(useTmdb?fromTmdb():fromClaude())).filter(f=>f&&f.title);
+    const seen=new Set(queue.map(idOf));
+    const fresh=got.map(f=>({...clean(f),status:""})).filter(f=>!known(f)&&!seen.has(idOf(f))&&seen.add(idOf(f)));
+    queue=fresh.concat(queue);say(fresh.length?"":"Nothing new that time. Try again.");
+  }catch(e){say("Suggestions failed: "+(e.message||e.code))}
+  busy=false;$("bMore").disabled=false;draw();
+}
+
+/* posters: downloaded version with a TMDB key only */
+const hosted=()=>!!window.claude?.use, looked=new Set();
+function poster(f){
+  if(!f.poster.startsWith("https://image.tmdb.org/")||hosted())return null;
+  const i=el("img");i.src=f.poster;i.alt="";i.draggable=false;i.loading="lazy";return i;
+}
+async function findPoster(f,redraw){
+  if(f.poster||hosted()||!local.get("tmdbKey","")||looked.has(idOf(f)))return;
+  looked.add(idOf(f));
+  try{
+    const hit=(await tmdb("/search/movie",{query:f.title,year:f.year})).results[0];
+    if(!hit?.poster_path)return;
+    f.poster="https://image.tmdb.org/t/p/w342"+hit.poster_path;f.tmdb=hit.id;
+    if(films[idOf(f)]===f)put(f);
+    redraw();
+  }catch{looked.delete(idOf(f))}
+}
+
+/* swipe */
+function draw(){
+  const c=$("swipe"),f=queue[0];c.style.transform="";c.replaceChildren();
+  if(!f){c.append(el("p",!ready?"Loading…":busy?"Finding films…":"Out of cards. Tap “Get similar films”."));return}
+  const img=poster(f);if(img)c.append(img);
+  findPoster(f,()=>{if(queue[0]===f&&x0==null)draw()});
+  c.append(el("div",f.year||"","mute"),el("h2",f.title),el("div",f.director,"mute"));
+  if(f.hook)c.append(el("p",f.hook));
+  const t=el("div");[...f.genres,...f.themes].forEach(x=>t.append(el("span",x,"tag")));c.append(t);
+}
+function answer(status){
+  if(!ready||!queue.length)return;
+  const f=queue.shift();history.push(f);put(clean({...f,status}));say("");draw();
+  if(queue.length<4&&history.length>7)more();
+}
+$("bYes").onclick=()=>answer("seen");$("bNo").onclick=()=>answer("no");$("bMaybe").onclick=()=>answer("unsure");
+$("bUndo").onclick=()=>{const f=history.pop();if(!f)return;drop(f);queue.unshift(f);draw()};
+$("bMore").onclick=more;
+let x0=null,dx=0;const sw=$("swipe");
+sw.onpointerdown=e=>{x0=e.clientX;dx=0;sw.setPointerCapture(e.pointerId)};
+sw.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;sw.style.transform=`translateX(${dx}px) rotate(${dx/30}deg)`};
+sw.onpointerup=()=>{if(x0==null)return;x0=null;if(Math.abs(dx)>90)answer(dx>0?"seen":"no");else sw.style.transform=""};
+sw.onpointercancel=()=>{x0=null;sw.style.transform=""};
+addEventListener("keydown",e=>{if($("swipeView").hidden)return;if(e.key==="ArrowRight")answer("seen");if(e.key==="ArrowLeft")answer("no")});
+
+/* seen list */
+function options(sel,first,values){const v=sel.value;sel.replaceChildren(new Option(first,""),...values.map(x=>new Option(x,x)));sel.value=values.includes(v)?v:""}
+const allTags=f=>[...f.genres,...f.themes,...f.extra,...f.mine];
+function list(){
+  const seen=Object.values(films).filter(f=>f.status!=="no");
+  options($("fRating"),"Any rating",[...RATINGS,"unrated","not sure"]);
+  options($("fTag"),"Any tag",[...new Set(seen.flatMap(allTags))].sort());
+  const q=$("q").value.toLowerCase(),r=$("fRating").value,t=$("fTag").value;
+  const rows=seen.filter(f=>(r==="not sure"?f.status==="unsure":f.status==="seen"&&(!r||(r==="unrated"?!f.rating:f.rating===r)))
+    &&(!t||allTags(f).includes(t))&&(!q||[f.title,f.director,f.year,f.note,...allTags(f)].join(" ").toLowerCase().includes(q)))
+    .sort((a,b)=>a.title.localeCompare(b.title));
+  $("list").replaceChildren(...rows.map(row));
+  if(!rows.length)$("list").append(el("p","No films match.","mute"));
+}
+function row(f){
+  const id=idOf(f),d=el("div",null,"card film"),head=el("div");
+  head.append(el("strong",f.title),el("div",[f.year||"",f.director,f.rating,...f.extra].filter(Boolean).join(" · "),"mute"));
+  const img=poster(f);if(img){img.width=60;head.prepend(img)}
+  findPoster(f,list);
+  head.onclick=()=>{openId=openId===id?null:id;list()};d.append(head);
+  if(openId!==id)return d;
+  const btn=(text,on,fn)=>{const b=el("button",text,on?"on":"");b.onclick=()=>{fn();list()};return b};
+  const rate=el("div",null,"row");RATINGS.forEach(x=>rate.append(btn(x,f.rating===x,()=>{f.status="seen";f.rating=f.rating===x?"":x;put(f)})));
+  const ex=el("div",null,"row");EXTRA.forEach(x=>ex.append(btn(x,f.extra.includes(x),()=>{f.extra=f.extra.includes(x)?f.extra.filter(y=>y!==x):[...f.extra,x];put(f)})));
+  const mine=el("input");mine.placeholder="My tags, comma separated";mine.value=f.mine.join(", ");
+  mine.onchange=()=>{f.mine=mine.value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);put(f)};
+  const note=el("textarea");note.placeholder="Note: who would I recommend it to?";note.value=f.note;note.onchange=()=>{f.note=note.value;put(f)};
+  const tags=el("div");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));
+  const end=el("div",null,"row");
+  if(f.status==="unsure")end.append(btn("Yes, I've seen it",false,()=>{f.status="seen";put(f)}));
+  end.append(btn("Remove (not seen)",false,()=>{f.status="no";put(f)}));
+  d.append(tags,rate,ex,mine,note,end);return d;
+}
+$("q").oninput=$("fRating").onchange=$("fTag").onchange=list;
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==b.dataset.v);
+  if(b.dataset.v==="seenView")list();say("");
+});
+
+/* add and backup */
+$("bAdd").onclick=async()=>{
+  const title=$("aTitle").value.trim(),year=+$("aYear").value||0;if(!ready||!title)return;
+  let f={title,year};say("Adding…");$("bAdd").disabled=true;
+  try{
+    if(sample){const got=await sample.json(`Identify the film "${title}" ${year||""}. Reply with only JSON: {"title":"","year":0,"director":"","genres":[],"themes":[]}. If unsure which film it is, reply {}.`);if(got?.title)f=got}
+    else if(!window.claude?.use&&local.get("tmdbKey","")){const hit=(await tmdb("/search/movie",{query:title,...(year&&{year})})).results[0];if(hit)f=await details(hit.id)}
+  }catch{}
+  const c=clean({...f,status:"seen"});
+  const old=films[idOf(c)];put(old?{...old,status:"seen"}:c);
+  queue=queue.filter(x=>!known(x));draw();
+  say("Added "+c.title+(c.year?" ("+c.year+")":""));$("aTitle").value=$("aYear").value="";$("bAdd").disabled=false;
+};
+async function exportFile(filename,data){
+  if(downloads){try{await downloads.save({filename,data});say("Exported.")}catch{say("Export cancelled or failed.")}return}
+  if(window.claude?.use){say("Downloads are unavailable here.");return}
+  const a=el("a");a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();
+}
+$("bJson").onclick=()=>exportFile("films.json",JSON.stringify(Object.values(films),null,1));
+$("bCsv").onclick=()=>{
+  const cell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+  const rows=Object.values(films).filter(f=>f.status==="seen").map(f=>[f.title,f.year,f.director,f.rating,[...f.extra,...f.mine].join("; "),f.genres.join("; "),f.themes.join("; "),f.note].map(cell).join(","));
+  exportFile("films.csv",["Title,Year,Director,MyRating,MyTags,Genres,Themes,Note",...rows].join("\n"));
+};
+$("file").onchange=async e=>{
+  if(!ready)return;
+  try{const data=JSON.parse(await e.target.files[0].text());
+    for(const x of data){if(x?.title){const f=clean(x);put(f)}}
+    queue=queue.filter(f=>!known(f));draw();say("Imported "+data.length+" films.");
+  }catch{say("That file is not a valid backup.")}
+  e.target.value="";
+};
+$("bKey").onclick=()=>{local.set("tmdbKey",$("key").value.trim());looked.clear();say("Key saved.");draw()};
+
+draw();
+(async()=>{
+  try{
+    store=await openStore();
+    (await store.load()).forEach(x=>{const f=clean(x);films[idOf(f)]=f});
+    if(!stale)FAVS.map(f=>clean({...f,status:"seen"})).filter(f=>!known(f)).forEach(put);
+    queue=SEED.map(f=>({...clean(f),status:""})).filter(f=>!known(f));
+    ready=true;say("");counts();draw();
+  }catch(e){say(e.message||"Could not load your films. Reload to try again.")}
+})();
+</script>
+</body>
+</html>
