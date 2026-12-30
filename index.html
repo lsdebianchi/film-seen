@@ -80,8 +80,12 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .eye{width:32px;height:32px;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:rgba(255,255,255,.6)}
 .eye.on{background:#2a7fc1;color:#fff}
 .eye .ic{width:18px;height:18px}
-.tile .eye{position:absolute;top:4px;right:4px;width:26px;height:26px;pointer-events:none}.tile .eye .ic{width:16px;height:16px}
+.tile .eye{display:flex;position:absolute;top:4px;right:4px;width:26px;height:26px;pointer-events:none}.tile .eye .ic{width:16px;height:16px}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
+.chips{scrollbar-width:none;margin:6px 0}.chips::-webkit-scrollbar{display:none}
+#chips{display:contents}.chips select{flex:none;width:auto;padding:4px 8px;font-size:16px;border-radius:99px}
+.chips button.not{border-color:var(--no);color:var(--no);text-decoration:line-through}
+.tile.new img,.tile.new .blank{outline:2px solid rgba(60,140,220,.6);outline-offset:3px}
 .swipeRow{position:relative;margin-bottom:8px;border-radius:20px;overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 88px}
 .film{position:relative;padding:10px;box-shadow:none;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .2s}
 .film.drag{transition:none}
@@ -142,9 +146,10 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 
 <section id="exploreView" hidden>
   <input id="xq" type="search" placeholder="Keywords: revenge, miyazaki, 1990s…">
-  <p class="mute" style="margin:8px 0 0">Tap tags to move those films to the top.</p>
-  <div id="chips" class="chips"></div>
-  <div class="row nowrap"><select id="xTag"></select><button id="xShuffle" class="iconed" data-icon="shuffle" style="white-space:nowrap">Shuffle</button></div>
+  <div id="xToggles" class="chips"></div>
+  <div id="xDecades" class="chips"></div>
+  <div id="xCats" class="chips"></div>
+  <div class="chips"><span id="chips"></span><select id="xTag"></select></div>
   <p id="xTotal" class="mute"></p>
   <div id="grid" class="grid"></div>
 </section>
@@ -160,7 +165,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
       <button id="bSimilar" class="round" data-icon="plus" aria-label="Add similar films to Find" title="Add similar films to Find"></button>
     </div>
   </div>
-  <div id="similarBox"><h3 style="margin-top:18px">Similar in your films</h3><div id="similar" class="grid"></div></div>
+  <div id="similarBox"><h3 style="margin-top:18px">Similar films</h3><div id="simToggles" class="chips"></div><p id="simNote" class="mute"></p><div id="similar" class="grid"></div></div>
 </section>
 
 <section id="seenView" hidden>
@@ -353,7 +358,7 @@ function upgrade(f){
 function clean(raw){
   const f=upgrade(raw);
   return{v:VERSION,title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,
-    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,seed:!!f.seed,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0};
+    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,seed:!!f.seed,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0,imdb:String(f.imdb||"")};
 }
 const card=f=>({...clean({...f,v:VERSION}),status:""});
 const accepted=()=>Object.values(films).filter(f=>f.status==="yes");
@@ -627,7 +632,19 @@ function markIcons(f,cls){
 function watchBadge(){const e=el("span",null,"eye on");e.setAttribute("role","img");e.setAttribute("aria-label","To watch");e.append(icon("eye"));return e}
 
 /* ---------- explore and to watch ---------- */
-let seed=Math.random();const boosted=new Set();
+let seed=Math.random();
+/* Explore filters. cats: 1 = only these, -1 = none of these */
+const saved=local.get("explore",{});
+const xf={watch:saved.watch!==false,score:!!saved.score,decades:new Set(saved.decades||[]),cats:{...saved.cats},boost:new Set(saved.boost||[]),fresh:!!saved.fresh,inSimilar:saved.inSimilar!==false};
+const remember=()=>local.set("explore",{...xf,decades:[...xf.decades],boost:[...xf.boost]});
+const CATS=["animation","documentary","horror","sci-fi","fantasy","western","musical"];
+const hasCat=(f,c)=>{const t=baseTags(f);return t.includes(c)||(c==="musical"&&t.includes("music"))};
+const decade=f=>f.year?Math.floor(f.year/10)*10:0;
+const passes=f=>(xf.watch||!f.watch)&&(!xf.decades.size||xf.decades.has(decade(f)))&&CATS.every(c=>!xf.cats[c]||hasCat(f,c)===(xf.cats[c]>0));
+const boosts=f=>tagsOf(f).filter(t=>xf.boost.has(t)).length;
+const flip=(set,v)=>set.has(v)?set.delete(v):set.add(v);
+const cap=t=>t[0].toUpperCase()+t.slice(1);
+function chip(label,on,fn){const b=toggle(label,on,fn,()=>{});b.setAttribute("aria-pressed",on);return b}
 function dice(f){let h=2166136261;for(const c of idOf(f)+seed)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
 /* ranked order, with every nth place given to a random film from the pool */
 function mix(ranked,pool,n){
@@ -643,10 +660,12 @@ function mix(ranked,pool,n){
   }
 }
 const watcher=window.IntersectionObserver&&new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){watcher.unobserve(e.target);e.target.load()}}),{rootMargin:"300px"});
-function tile({f,wild}){
-  const t=el("div",null,"tile"+(wild?" wild":"")), open=el("button",null,"open");let img=poster(f);
+const extra=new Map(); // films that are not in my collection yet
+function tile({f,wild,fresh}){
+  const t=el("div",null,"tile"+(wild?" wild":"")+(fresh?" new":"")), open=el("button",null,"open");let img=poster(f);
+  if(fresh){extra.set(idOf(f),f);open.setAttribute("aria-label",f.title+", not in your films")}
   if(img.tagName==="IMG")img.loading="lazy";
-  open.append(img,el("span",f.title));open.onclick=()=>openFilm(idOf(f));
+  open.append(img,el("span",f.title+(xf.score&&points(f)?" · "+(f.meta||f.vote):"")));open.onclick=()=>openFilm(idOf(f));
   t.append(open);
   if(f.watch)t.append(watchBadge());
   if(f.great||f.interesting||f.seed)t.append(markIcons(f,"badge"));
@@ -657,19 +676,36 @@ function tile({f,wild}){
 const quality=f=>(f.great?4:2)+(f.interesting?.5:0)-(f.watch?.5:0);
 function explore(){
   const all=accepted(), counts={};
+  const after=fn=>()=>{fn();remember();explore()};
   all.forEach(f=>tagsOf(f).forEach(t=>counts[t]=(counts[t]||0)+1));
-  const flags=["great","interesting","to watch"].filter(t=>counts[t]);
-  const common=Object.keys(counts).filter(t=>!flags.includes(t)).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b));
-  const chips=[...new Set([...boosted,...flags,...common])].slice(0,Math.max(16,boosted.size));
-  $("chips").replaceChildren(...chips.map(t=>toggle(t,boosted.has(t),()=>boosted.has(t)?boosted.delete(t):boosted.add(t),explore)));
-  options($("xTag"),"Prioritise another tag…",Object.keys(counts).sort());
+  const scored=all.some(f=>points(f));
+  const clear=xf.watch&&!xf.decades.size&&!Object.values(xf.cats).some(Boolean)&&!xf.boost.size&&!xf.score;
+  const shuffle=chip("Shuffle",false,()=>{seed=Math.random();explore()});shuffle.classList.add("iconed");shuffle.prepend(icon("shuffle"));
+  $("xToggles").replaceChildren(
+    chip("To watch",xf.watch,after(()=>xf.watch=!xf.watch)),
+    ...(scored||useTmdb()?[chip("By score",xf.score,after(()=>xf.score=!xf.score))]:[]),
+    ...(xf.score?[]:[shuffle]),
+    ...(clear?[]:[chip("✕ Clear",false,after(()=>{xf.watch=true;xf.score=false;xf.decades.clear();xf.cats={};xf.boost.clear()}))]));
+  const decades=[...new Set([...all.map(decade).filter(Boolean),...xf.decades])].sort((a,b)=>b-a);
+  $("xDecades").replaceChildren(...decades.map(d=>chip(d+"s",xf.decades.has(d),after(()=>flip(xf.decades,d)))));
+  $("xCats").replaceChildren(...CATS.map(c=>{
+    const v=xf.cats[c]||0;
+    const b=chip((v>0?"✓ ":v<0?"✕ ":"")+cap(c),v>0,after(()=>xf.cats[c]=v===0?1:v===1?-1:0));
+    if(v<0)b.classList.add("not");
+    b.setAttribute("aria-label",cap(c)+(v>0?": only":v<0?": none":": ignored"));return b;
+  }));
+  /* lighter tags only move films to the top */
+  const skip=new Set([...CATS,"music","to watch"]);
+  const common=Object.keys(counts).filter(t=>!skip.has(t)).sort((a,b)=>(b==="great"||b==="interesting")-(a==="great"||a==="interesting")||counts[b]-counts[a]||a.localeCompare(b));
+  const chips=[...new Set([...xf.boost,...common])].slice(0,Math.max(12,xf.boost.size));
+  $("chips").replaceChildren(...chips.map(t=>chip(t,xf.boost.has(t),after(()=>flip(xf.boost,t)))));
+  options($("xTag"),"More tags…",Object.keys(counts).filter(t=>!skip.has(t)).sort());
   const words=$("xq").value.toLowerCase().split(/\s+/).filter(Boolean);
-  const hay=f=>[f.title,f.director,f.year,f.year?Math.floor(f.year/10)*10+"s":"",f.hook,...tagsOf(f),...f.genres].join(" ").toLowerCase();
-  const found=all.filter(f=>{const h=hay(f);return words.every(w=>h.includes(w))});
-  const hits=f=>tagsOf(f).filter(t=>boosted.has(t)).length;
-  const ranked=[...found].sort((a,b)=>hits(b)-hits(a)||quality(b)-quality(a)||dice(a)-dice(b));
+  const hay=f=>[f.title,f.director,f.year,f.year?decade(f)+"s":"",f.hook,...tagsOf(f),...f.genres].join(" ").toLowerCase();
+  const found=all.filter(f=>{if(!passes(f))return false;const h=hay(f);return words.every(w=>h.includes(w))});
+  const ranked=[...found].sort((a,b)=>boosts(b)-boosts(a)||(xf.score?points(b)-points(a):quality(b)-quality(a))||dice(a)-dice(b));
   $("xTotal").textContent=found.length+" films";
-  $("grid").replaceChildren(...mix(ranked,found,15).map(x=>tile({f:x.f})));
+  $("grid").replaceChildren(...(xf.score?ranked.map(f=>tile({f})):mix(ranked,found,15).map(x=>tile({f:x.f}))));
   if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Keep some films on Find first.","mute"));
 }
 function watchList(){
@@ -678,23 +714,28 @@ function watchList(){
   if(!rows.length)$("watch").append(el("p","Nothing yet. Swipe a card up on Find.","mute"));
 }
 /* fill in director, keywords and synopsis for films that only have short tags */
-let enriching=false;
+let enriching=false;const tried=new Set();
 async function enrich(){
   if(enriching||!useTmdb())return;enriching=true;
-  for(const f of accepted().filter(f=>!f.hook)){
+  let done=0;
+  for(const f of accepted().filter(f=>!f.hook||!f.vote||(local.get("omdbKey","")&&!f.meta&&f.imdb))){
     try{
-      const hit=f.tmdb?{id:f.tmdb}:await search(f);if(!hit)continue;
-      const d=await details(hit.id), rec=films[idOf(f)];if(!rec)continue;
-      Object.assign(rec,{tmdb:d.tmdb,poster:d.poster||rec.poster,hook:d.hook,director:rec.director||d.director,
-        genres:[...new Set([...rec.genres,...d.genres.map(g=>ALIAS[g]||g)])],themes:[...new Set([...rec.themes,...d.themes])]});
-      put(rec);
+      let rec=films[idOf(f)];if(!rec)continue;
+      if(!rec.hook||!rec.vote){
+        if(tried.has(idOf(rec)))continue;tried.add(idOf(rec));
+        const hit=rec.tmdb?{id:rec.tmdb}:await search(rec);if(!hit)continue;
+        const d=await details(hit.id);rec=films[idOf(f)];if(!rec)continue;
+        Object.assign(rec,{tmdb:d.tmdb,imdb:d.imdb||"",vote:d.vote,poster:d.poster||rec.poster,hook:rec.hook||d.hook,director:rec.director||d.director,
+          genres:[...new Set([...rec.genres,...d.genres.map(g=>ALIAS[g]||g)])],themes:[...new Set([...rec.themes,...d.themes])]});
+      }
+      const before=rec.meta;await addScores([rec]);
+      if(rec.meta!==before||tried.has(idOf(rec))){put(rec);if(++done%15===0&&!$("exploreView").hidden&&document.activeElement!==$("xq"))explore()}
     }catch{break}
   }
   enriching=false;if(!$("exploreView").hidden&&document.activeElement!==$("xq"))explore();
 }
 $("xq").oninput=()=>exploreSoon();
-$("xTag").onchange=()=>{if($("xTag").value)boosted.add($("xTag").value);$("xTag").value="";explore()};
-$("xShuffle").onclick=()=>{seed=Math.random();explore()};
+$("xTag").onchange=()=>{if($("xTag").value)xf.boost.add($("xTag").value);$("xTag").value="";remember();explore()};
 
 /* ---------- film page ---------- */
 let current=null, editing=false, pushed=0, backTo=0, fromView="exploreView";const stack=[];
@@ -722,28 +763,80 @@ function editor(f){
   return[state,flags,mine,tagList(f)];
 }
 function filmPage(){
-  const f=films[current];
+  const f=films[current]||extra.get(current);
   if(!f){if(current&&!$("filmView").hidden)$("bBack").onclick();return} // deleted
   $("title").textContent=f.title;
   const hero=el("div",null,"hero");hero.append(poster(f));
   findPoster(f,filmPage);
-  const marksRow=markIcons(f,"flags");marksRow.prepend(f.status==="yes"?(f.watch?"To watch":""):STATE[f.status]);
+  const mine=!!films[current];
+  const marksRow=markIcons(f,"flags");marksRow.prepend(!mine?"Not in your films":f.status==="yes"?(f.watch?"To watch":""):STATE[f.status]);
   const edit=toggle(editing?"Done":"Edit",editing,()=>{editing=!editing},filmPage);edit.style.margin="8px 0";
   $("detail").replaceChildren(hero,el("h2",f.title),el("div",[f.year||"",f.director,scoreText(f)].filter(Boolean).join(" · "),"mute"),marksRow,
-    ...(f.hook?[el("p",f.hook)]:[]),edit,...(editing?editor(f):[tagList(f)]));
+    ...(f.hook?[el("p",f.hook)]:[]),...(mine?[edit,...(editing?editor(f):[tagList(f)])]:[addRow(f),tagList(f)]));
   const exploring=fromView==="exploreView";
-  $("bEye").hidden=f.status!=="yes";$("bEye").classList.toggle("on",f.watch);$("bEye").setAttribute("aria-pressed",f.watch);
-  $("similarBox").hidden=$("bSimilar").hidden=!exploring;
+  $("bEye").hidden=!mine||f.status!=="yes";$("bEye").classList.toggle("on",f.watch);$("bEye").setAttribute("aria-pressed",f.watch);
+  $("similarBox").hidden=!exploring;$("bSimilar").hidden=!exploring||!mine;
   if(!exploring)return;
-  const others=accepted().filter(x=>idOf(x)!==current);
-  const ranked=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0)
-    .sort((a,b)=>(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
-  $("similar").replaceChildren(...mix(ranked,others,7).map(tile));
-  if(!ranked.length)$("similar").append(el("p","Nothing similar yet.","mute"));
+  similarList(f);
+}
+/* a new film opened from Similar: decide about it right there */
+function addRow(f){
+  const box=el("div",null,"row nowrap");
+  for(const [label,status,watch] of [["Keep","yes",false],["To watch","yes",true],["Pass","dunno",false],["Never","no",false]]){
+    const b=el("button",label);b.style.flex=1;
+    b.onclick=()=>{
+      put(clean({...f,v:VERSION,status,watch}));queue=queue.filter(x=>!known(x));
+      say(f.title+": "+(watch?"kept, to watch":STATE[status].toLowerCase()));filmPage();
+    };
+    box.append(b);
+  }
+  return box;
+}
+/* new films like this one, fetched once per film */
+const newLike=new Map();
+async function fetchNew(f){
+  const id=idOf(f);if(newLike.has(id))return;
+  const entry={list:[],loading:true,error:""};newLike.set(id,entry);
+  try{
+    if(useTmdb()){
+      const tid=f.tmdb||(await search(f))?.id;if(!tid)throw new Error("TMDB doesn't have this film");
+      let res=(await tmdb(`/movie/${tid}/recommendations`)).results;
+      if(!res.length)res=(await tmdb(`/movie/${tid}/similar`)).results;
+      entry.list=(await detailsAll(res.filter(m=>!known({title:m.title,year:yearOf(m),tmdb:m.id})).slice(0,18))).map(card);
+      await addScores(entry.list);
+    }else entry.list=(await askClaude(`Suggest 12 real feature films similar to "${f.title}" (${f.year}).`)).map(card).filter(x=>x.title&&x.year);
+  }catch(e){entry.error=e.message||e.code;setTimeout(()=>newLike.delete(id),5000)}
+  entry.loading=false;
+  if(current===id&&!$("filmView").hidden)similarList(films[id]||extra.get(id));
+}
+function similarList(f){
+  if(!f)return;
+  const after=fn=>()=>{fn();remember();similarList(f)};
+  const can=useTmdb()||!!sample;
+  $("simToggles").replaceChildren(
+    ...(can?[chip("+ New films",xf.fresh,after(()=>xf.fresh=!xf.fresh))]:[]),
+    chip("Explore filters",xf.inSimilar,after(()=>xf.inSimilar=!xf.inSimilar)));
+  const ok=x=>!xf.inSimilar||passes(x), lift=x=>xf.inSimilar?boosts(x):0;
+  const others=accepted().filter(x=>idOf(x)!==current&&ok(x));
+  const close=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0)
+    .sort((a,b)=>lift(b.x)-lift(a.x)||(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
+  let mineTiles=(xf.score?close.map(x=>({f:x})):mix(close,others,7)), newTiles=[], note="";
+  if(xf.fresh&&can){
+    fetchNew(f);const e=newLike.get(idOf(f));
+    newTiles=e.list.filter(x=>idOf(x)!==current&&!known(x)&&ok(x)).sort((a,b)=>lift(b)-lift(a)).map(x=>({f:x,fresh:true}));
+    note=e.loading?"Looking for new films…":e.error?"Could not get new films: "+e.error:newTiles.length?"Blue border: not in your films yet.":"No new films match.";
+  }
+  let tiles=[];
+  if(xf.score)tiles=[...mineTiles,...newTiles].sort((a,b)=>lift(b.f)-lift(a.f)||points(b.f)-points(a.f));
+  else for(let i=0;i<Math.max(mineTiles.length,newTiles.length);i++)tiles.push(...[mineTiles[i],newTiles[i]].filter(Boolean));
+  $("simNote").textContent=note;
+  $("similar").replaceChildren(...tiles.map(tile));
+  if(!tiles.length&&!note)$("similar").append(el("p","Nothing similar yet.","mute"));
 }
 $("bEye").onclick=()=>{const f=films[current];if(!f)return;f.watch=!f.watch;put(f);say(f.watch?"Added to To watch":"Removed from To watch");filmPage()};
 $("bSimilar").onclick=()=>addSimilar(films[current]);
 function openFilm(id){
+  if(films[id])extra.delete(id);
   if($("filmView").hidden){backTo=window.scrollY;fromView=["seenView","watchView"].find(v=>!$(v).hidden)||"exploreView"}else stack.push(current);
   current=id;editing=false;
   try{window.history.pushState({film:1},"");pushed++}catch{}
