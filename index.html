@@ -183,6 +183,9 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
     <h3>TMDB key</h3>
     <input id="key" type="password" autocomplete="off" placeholder="TMDB API key (v3)"><div class="row"><button id="bKey">Save key</button></div>
     <p class="mute">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    <h3>OMDb key (Metascore)</h3>
+    <p class="mute">Optional. Free from omdbapi.com. With it, Find ranks by Metascore.</p>
+    <input id="okey" type="password" autocomplete="off" placeholder="OMDb API key"><div class="row"><button id="bOkey">Save key</button></div>
   </div>
 </section>
 
@@ -342,7 +345,7 @@ function upgrade(f){
 function clean(raw){
   const f=upgrade(raw);
   return{v:VERSION,title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,
-    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,mine:strings(f.mine),note:String(f.note||"")};
+    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0};
 }
 const card=f=>({...clean({...f,v:VERSION}),status:""});
 const accepted=()=>Object.values(films).filter(f=>f.status==="yes");
@@ -362,7 +365,7 @@ async function openStore(){
       save:f=>{const id=idOf(f),copy={...f};return write(()=>col.doc(id).set(copy))},
       del:f=>{const id=idOf(f);return write(()=>col.doc(id).delete())}};
   }
-  $("tmdbBox").hidden=false;$("key").value=local.get("tmdbKey","");
+  $("tmdbBox").hidden=false;$("key").value=local.get("tmdbKey","");$("okey").value=local.get("omdbKey","");
   const flush=async()=>localStorage.setItem("films",JSON.stringify(films));
   return{load:async()=>Object.values(local.get("films",{})),save:flush,del:flush};
 }
@@ -383,10 +386,31 @@ async function search(f){
   if(res.length||!f.year)return res[0];
   return (await tmdb("/search/movie",{query:f.title})).results.find(m=>Math.abs(yearOf(m)-f.year)<=1);
 }
+/* audience rating out of 10, pulled toward average when few people voted */
+const weighted=m=>m.vote_count?Math.round((m.vote_count*m.vote_average+500*6.5)/(m.vote_count+500)*10)/10:0;
+/* Metascore from OMDb, remembered so each film is asked for once */
+let omdbBroken=false;
+async function omdb(imdb){
+  const r=await fetch("https://www.omdbapi.com/?"+new URLSearchParams({apikey:local.get("omdbKey",""),i:imdb}));
+  const j=await r.json();if(j.Response==="False"&&/key|limit/i.test(j.Error||""))throw new Error(j.Error);return +j.Metascore||0;
+}
+async function addScores(list){
+  if(!local.get("omdbKey",""))return;
+  const seen=local.get("metascores",{});let error="";
+  await Promise.all(list.map(async f=>{
+    if(!f.imdb)return;
+    if(seen[f.imdb]==null){try{seen[f.imdb]=await omdb(f.imdb)}catch(e){error=e.message;return}}
+    f.meta=seen[f.imdb];
+  }));
+  local.set("metascores",seen);
+  if(error&&!omdbBroken){omdbBroken=true;say("No Metascores ("+error+"). Ranking by TMDB rating.")}
+}
+const points=f=>f.meta||f.vote*10;
+const scoreText=f=>f.meta?"Metascore "+f.meta:f.vote?"TMDB "+f.vote:"";
 async function details(id){
   const m=await tmdb("/movie/"+id,{append_to_response:"credits,keywords"});
   return{title:m.title,year:yearOf(m),director:m.credits.crew.filter(c=>c.job==="Director").map(c=>c.name).join(", "),
-    genres:m.genres.map(g=>g.name.toLowerCase()),themes:m.keywords.keywords.slice(0,8).map(k=>k.name),hook:m.overview,poster:posterUrl(m.poster_path),tmdb:m.id};
+    genres:m.genres.map(g=>g.name.toLowerCase()),themes:m.keywords.keywords.slice(0,8).map(k=>k.name),hook:m.overview,poster:posterUrl(m.poster_path),tmdb:m.id,imdb:m.imdb_id,vote:weighted(m)};
 }
 const freshMovie=m=>{const f={title:m.title,year:yearOf(m),tmdb:m.id};return !known(f)&&!queued(f)};
 const detailsAll=async list=>(await Promise.allSettled(list.map(m=>details(m.id)))).map(x=>x.value).filter(Boolean);
@@ -400,16 +424,17 @@ async function recsFor(f){
   if(!recCache.has(id))recCache.set(id,(await tmdb(`/movie/${id}/recommendations`)).results);
   return recCache.get(id);
 }
-/* accepted films vote; great ones vote louder */
+/* kept films decide which films are candidates (great ones count more); the score decides the order */
 async function fromTmdb(){
   const seeds=accepted().map(f=>({f,r:Math.random()**(1/weight(f))})).sort((a,b)=>b.r-a.r).slice(0,15).map(x=>x.f);
-  const lists=await Promise.allSettled(seeds.map(recsFor)), score=new Map();
-  lists.forEach((l,n)=>l.value?.forEach((m,i)=>{const s=score.get(m.id)||{m,v:0};s.v+=weight(seeds[n])*(1-i/40);score.set(m.id,s)}));
-  const rank=s=>s.v*((s.m.vote_average||6)/7)**2*Math.sqrt(Math.log10((s.m.vote_count||0)+10));
-  const best=[...score.values()].filter(s=>freshMovie(s.m)).sort((a,b)=>rank(b)-rank(a)).slice(0,18).map(s=>s.m);
-  const wild=(await tmdb("/discover/movie",{sort_by:"vote_average.desc","vote_count.gte":1500,page:1+Math.floor(Math.random()*15)})).results
-    .filter(m=>freshMovie(m)&&!best.some(b=>b.id===m.id)).slice(0,best.length?4:20);
-  return detailsAll([...best,...wild]);
+  const lists=await Promise.allSettled(seeds.map(recsFor)), taste=new Map();
+  lists.forEach((l,n)=>l.value?.forEach((m,i)=>{const s=taste.get(m.id)||{m,v:0};s.v+=weight(seeds[n])*(1-i/40);taste.set(m.id,s)}));
+  const close=[...taste.values()].filter(s=>s.m.vote_count>=300&&s.m.vote_average>=6.8&&freshMovie(s.m)).sort((a,b)=>b.v-a.v).slice(0,40).map(s=>s.m);
+  const acclaimed=(await tmdb("/discover/movie",{sort_by:"vote_average.desc","vote_count.gte":2000,page:1+Math.floor(Math.random()*8)})).results
+    .filter(m=>freshMovie(m)&&!close.some(b=>b.id===m.id)).slice(0,close.length<20?20:8);
+  const found=await detailsAll([...close,...acclaimed]);
+  await addScores(found);
+  return found.sort((a,b)=>points(b)-points(a)).slice(0,24);
 }
 async function askClaude(request){
   const skip=Object.values(films).concat(queue).map(f=>f.title).slice(-600);
@@ -418,12 +443,15 @@ Never include any of these: ${JSON.stringify(skip)}
 Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
   return Array.isArray(out)?out:[];
 }
-const fromClaude=()=>askClaude(`Suggest 25 real feature films this person would probably love.
+const fromClaude=()=>askClaude(`Suggest 25 real feature films this person would probably love, favouring the highest critic scores (Metacritic), best first.
 Films they value: ${JSON.stringify(accepted().slice(-80).map(f=>f.title+(f.great?" (great)":"")))}`);
 function addToQueue(list,front){
   const add=[];
   list.map(card).forEach(f=>{if(f.title&&!known(f)&&!queued(f)&&!add.some(x=>idOf(x)===idOf(f)))add.push(f)});
-  queue=front?add.concat(queue):queue.concat(add);
+  const starter=queue.findIndex(f=>f.starter);
+  if(front===true)queue=add.concat(queue);
+  else if(front==="ahead"&&starter>=0)queue.splice(Math.max(1,starter),0,...add);
+  else queue=queue.concat(add);
   return add;
 }
 function keep(add){inbox=add.concat(inbox);local.set("inbox",inbox)}
@@ -432,12 +460,17 @@ async function more(auto){
   if(!sample&&!useTmdb()){if(auto!==true)say(hosted()?"Suggestions are unavailable here.":"Add a TMDB key in Settings, or paste a list from Claude.");return}
   busy=true;$("bMore").disabled=true;$("bMore").textContent="Finding films…";
   try{
-    const add=addToQueue(await(useTmdb()?fromTmdb():fromClaude()),auto!==true);
+    const add=addToQueue(await(useTmdb()?fromTmdb():fromClaude()),auto!==true?true:"ahead");
+    dry=add.length<3;
     if(auto!==true)say(add.length?add.length+" new suggestions":"Nothing new that time. Try again.");
   }catch(e){say("Suggestions failed: "+(e.message||e.code))}
   busy=false;$("bMore").disabled=false;$("bMore").textContent="Get more suggestions";redraw();
 }
-function topUp(){if(queue.length<8&&(useTmdb()||history.length))more(true)}
+let dry=false;
+function topUp(){
+  if(dry)return;
+  if(useTmdb()?queue.filter(f=>!f.starter).length<8:queue.length<8&&history.length)more(true);
+}
 async function addSimilar(f){
   if(!f||!ready)return;
   if(!useTmdb()&&!sample){say(hosted()?"Suggestions are unavailable here.":"Add a TMDB key in Settings first.");return}
@@ -505,7 +538,7 @@ function draw(){
   const open=!!f&&openCard===idOf(f);sw.classList.toggle("open",open);paintMarks();
   if(!f){sw.append(el("p",!ready?"Loading…":"No more cards yet. Get more suggestions below.","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
-  sw.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute clamp director"));
+  sw.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director,scoreText(f)].filter(Boolean).join(" · "),"mute clamp director"));
   const more=el("button",null,"round");more.append(icon(open?"close":"expand"));
   more.setAttribute("aria-label",open?"Hide details":"Show details");more.onclick=toggleCard;
   if(open){const tags=el("div",null,"tags");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));if(f.hook)sw.append(el("p",f.hook,"clamp hook"));sw.append(tags)}
@@ -658,7 +691,7 @@ function filmPage(){
   findPoster(f,filmPage);
   const marksRow=markIcons(f,"flags");marksRow.prepend(f.status==="yes"?(f.watch?"To watch":""):STATE[f.status]);
   const edit=toggle(editing?"Done":"Edit",editing,()=>{editing=!editing},filmPage);edit.style.margin="8px 0";
-  $("detail").replaceChildren(hero,el("h2",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),marksRow,
+  $("detail").replaceChildren(hero,el("h2",f.title),el("div",[f.year||"",f.director,scoreText(f)].filter(Boolean).join(" · "),"mute"),marksRow,
     ...(f.hook?[el("p",f.hook)]:[]),edit,...(editing?editor(f):[tagList(f)]));
   const exploring=fromView==="exploreView";
   $("bEye").hidden=f.status!=="yes";$("bEye").classList.toggle("on",f.watch);$("bEye").setAttribute("aria-pressed",f.watch);
@@ -917,6 +950,12 @@ $("file").onchange=async e=>{
   }catch{say("That file is not a valid backup.")}
   e.target.value="";
 };
+$("bOkey").onclick=async()=>{
+  local.set("omdbKey",$("okey").value.trim());omdbBroken=false;dry=false;
+  if(!$("okey").value.trim()){say("Key removed.");return}
+  say("Checking the key…",true);
+  try{await omdb("tt0133093");say("Key works. Tap Get more suggestions on Find.")}catch(e){say("That key didn't work: "+e.message)}
+};
 $("bKey").onclick=()=>{local.set("tmdbKey",$("key").value.trim());looked.clear();say("Key saved.");redraw();preload()};
 
 /* ---------- start ---------- */
@@ -930,7 +969,7 @@ draw();
     if(!stale)Object.values(films).filter(f=>f.status!=="yes"&&textOnly(f)).forEach(drop);
     if(!stale)FAVS.map(f=>clean({...f,v:VERSION,status:"yes"})).filter(f=>!known(f)).forEach(put);
     inbox=local.get("inbox",[]).map(card).filter(f=>!known(f));local.set("inbox",inbox);
-    queue=[...inbox];addToQueue(SEED);
+    queue=[...inbox];addToQueue(SEED).forEach(f=>f.starter=true);
     ready=true;draw();if(useTmdb())topUp();
   }catch(e){say(e.message||"Could not load your films. Reload to try again.",true)}
 })();
