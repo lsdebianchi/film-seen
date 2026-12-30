@@ -84,6 +84,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .tile .eye{display:flex;position:absolute;top:4px;right:4px;width:26px;height:26px;pointer-events:none}.tile .eye .ic{width:16px;height:16px}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
 .chips{scrollbar-width:none;margin:6px 0}.chips::-webkit-scrollbar{display:none}
+.sortRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}.sortRow select{width:auto;margin:0;padding:4px 0;border:0;background:transparent;color:inherit;font-size:16px;font-weight:600;text-align:right}
 .chips select{flex:none;width:auto;padding:4px 8px;font-size:16px;border-radius:99px}
 .chips button.not{border-color:var(--no);color:var(--no);text-decoration:line-through}
 .tile.new img,.tile.new .blank{outline:2px solid rgba(60,140,220,.6);outline-offset:3px}
@@ -168,7 +169,8 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <div id="wDecades" class="chips"></div>
   <div id="wCats" class="chips"></div>
   <div id="wTags" class="chips"></div>
-  <p id="wTotal" class="mute"></p>
+  <div class="sortRow"><span id="wTotal" class="mute"></span><select id="wSort" aria-label="Sort by">
+    <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option></select></div>
   <div id="watch" class="grid"></div>
 </section>
 
@@ -389,7 +391,7 @@ function upgrade(f){
 function clean(raw){
   const f=upgrade(raw);
   return{v:VERSION,title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,
-    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,seed:!!f.seed,runtime:+f.runtime||0,undated:!!f.undated,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0,imdb:String(f.imdb||"")};
+    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,seed:!!f.seed,runtime:+f.runtime||0,date:String(f.date||""),undated:!!f.undated,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0,imdb:String(f.imdb||"")};
 }
 const card=f=>({...clean({...f,v:VERSION}),status:""});
 const accepted=()=>Object.values(films).filter(f=>f.status==="yes");
@@ -454,7 +456,7 @@ const scoreText=f=>f.meta?"Metascore "+f.meta:f.vote?"TMDB "+f.vote:"";
 async function details(id){
   const m=await tmdb("/movie/"+id,{append_to_response:"credits,keywords"});
   return{title:m.title,year:yearOf(m),director:m.credits.crew.filter(c=>c.job==="Director").map(c=>c.name).join(", "),
-    genres:m.genres.map(g=>g.name.toLowerCase()),themes:m.keywords.keywords.slice(0,8).map(k=>k.name),hook:m.overview,poster:posterUrl(m.poster_path),tmdb:m.id,imdb:m.imdb_id,vote:weighted(m),runtime:m.runtime||-1};
+    genres:m.genres.map(g=>g.name.toLowerCase()),themes:m.keywords.keywords.slice(0,8).map(k=>k.name),hook:m.overview,poster:posterUrl(m.poster_path),tmdb:m.id,imdb:m.imdb_id,vote:weighted(m),runtime:m.runtime||-1,date:m.release_date||"-"};
 }
 const freshMovie=m=>{const f={title:m.title,year:yearOf(m),tmdb:m.id};return !known(f)&&!queued(f)};
 const detailsAll=async list=>(await Promise.allSettled(list.map(m=>details(m.id)))).map(x=>x.value).filter(Boolean);
@@ -684,7 +686,7 @@ let seed=Math.random();
 /* filters of Explore and To watch. Each toggle is 1 = only these, -1 = without these, absent = ignored */
 function filters(key){
   const v=local.get(key,{}), old=Array.isArray(v.decades); // earlier Explore filters had another shape
-  const f={watch:old?(v.watch===false?-1:0):v.watch||0,score:!!v.score,fresh:!!v.fresh,inSimilar:v.inSimilar!==false,
+  const f={sort:v.sort||"best",watch:old?(v.watch===false?-1:0):v.watch||0,score:!!v.score,fresh:!!v.fresh,inSimilar:v.inSimilar!==false,
     decades:old?Object.fromEntries(v.decades.map(d=>[d,1])):{...v.decades},cats:{},tags:old?Object.fromEntries((v.boost||[]).map(t=>[t,1])):{...v.tags}};
   for(const[c,n]of Object.entries(v.cats||{}))if(n)(MAIN.includes(c)?f.cats:f.tags)[c]=n;
   f.save=()=>local.set(key,{...f,save:undefined});
@@ -695,6 +697,7 @@ function filters(key){
 const MAIN=["animation","short"];
 const POPULAR=["horror","drama","fantasy","sci-fi","thriller","western","musical","comedy","action","adventure","crime","romance","mystery","war","documentary","family","history"];
 const xf=filters("explore"), wf=filters("watchFilters");
+wf.score=false; // To watch has a sort menu instead
 const hasTag=(f,t)=>{const all=tagsOf(f);return all.includes(t)||(t==="musical"&&all.includes("music"))};
 /* short: 40 minutes or less; without a running time, go by the tags */
 const isShort=f=>f.runtime>0?f.runtime<=40:hasTag(f,"short")||hasTag(f,"short film");
@@ -764,7 +767,7 @@ function filtered(p,s,all,redraw,extras=[]){
   const after=fn=>()=>{fn();s.save();redraw()}, done=after(()=>{});
   const scored=all.some(f=>points(f));
   $(p+"Toggles").replaceChildren(...extras,
-    ...(scored||useTmdb()?[chip("By score",s.score,after(()=>s.score=!s.score))]:[]),
+    ...(p==="x"&&(scored||useTmdb())?[chip("By score",s.score,after(()=>s.score=!s.score))]:[]),
     ...(s.empty()?[]:[chip("✕ Clear",false,after(s.clear))]));
   const decades=[...new Set([...all.map(decade).filter(Boolean),...Object.keys(s.decades).map(Number)])].sort((a,b)=>b-a);
   $(p+"Decades").replaceChildren(...decades.map(d=>tri(d+"s",s.decades,d,done)));
@@ -801,9 +804,11 @@ function explore(fresh){
 function watchList(fresh){
   const all=wanted();
   const found=filtered("w",wf,all,()=>watchList(true));
-  const rows=found.sort((a,b)=>(wf.score?points(b)-points(a):0)||a.title.localeCompare(b.title));
-  $("wTotal").textContent=all.length?total(found,all):"";
-  (watchPages||=pager($("watch"),tile))(rows.map(f=>({f,plain:true,scored:wf.score})),fresh===true?0:$("watch").childElementCount);
+  const released=f=>/^\d{4}-/.test(f.date)?f.date:String(f.year), marked=f=>f.great||f.interesting?1:0, byTitle=(a,b)=>a.title.localeCompare(b.title);
+  const orders={best:(a,b)=>marked(b)-marked(a)||points(b)-points(a)||byTitle(a,b),title:byTitle,date:(a,b)=>released(b).localeCompare(released(a))||byTitle(a,b)};
+  const rows=found.sort(orders[wf.sort]||orders.best);
+  $("wTotal").textContent=all.length?total(found,all):"";$("wSort").hidden=!all.length;$("wSort").value=orders[wf.sort]?wf.sort:"best";
+  (watchPages||=pager($("watch"),tile))(rows.map(f=>({f,plain:true,scored:wf.sort==="best"})),fresh===true?0:$("watch").childElementCount);
   if(!rows.length)$("watch").append(el("p",all.length?"No films match.":"Nothing yet. Swipe a card up on Find.","mute"));
 }
 /* fill in director, keywords and synopsis for films that only have short tags */
@@ -811,14 +816,14 @@ let enriching=false;const tried=new Set();
 async function enrich(){
   if(enriching||!useTmdb())return;enriching=true;
   let done=0;
-  for(const f of accepted().filter(f=>!f.hook||!f.vote||!f.runtime||(local.get("omdbKey","")&&!f.meta&&f.imdb))){
+  for(const f of accepted().filter(f=>!f.hook||!f.vote||!f.runtime||!f.date||(local.get("omdbKey","")&&!f.meta&&f.imdb))){
     try{
       let rec=films[idOf(f)];if(!rec)continue;
-      if(!rec.hook||!rec.vote||!rec.runtime){
+      if(!rec.hook||!rec.vote||!rec.runtime||!rec.date){
         if(tried.has(idOf(rec)))continue;tried.add(idOf(rec));
         const hit=rec.tmdb?{id:rec.tmdb}:await search(rec);if(!hit)continue;
         const d=await details(hit.id);rec=films[idOf(f)];if(!rec)continue;
-        Object.assign(rec,{runtime:d.runtime,tmdb:d.tmdb,imdb:d.imdb||"",vote:d.vote,poster:d.poster||rec.poster,hook:rec.hook||d.hook,director:rec.director||d.director,
+        Object.assign(rec,{runtime:d.runtime,date:d.date,tmdb:d.tmdb,imdb:d.imdb||"",vote:d.vote,poster:d.poster||rec.poster,hook:rec.hook||d.hook,director:rec.director||d.director,
           genres:[...new Set([...rec.genres,...d.genres.map(g=>ALIAS[g]||g)])],themes:[...new Set([...rec.themes,...d.themes])]});
       }
       const before=rec.meta;await addScores([rec]);
@@ -834,6 +839,7 @@ function refilter(){
 }
 $("xq").oninput=()=>exploreSoon();
 $("wq").oninput=()=>watchSoon();
+$("wSort").onchange=()=>{wf.sort=$("wSort").value;wf.save();watchList(true)};
 /* ---------- film page ---------- */
 let current=null, editing=false, quickView=false, person=null, sheetReturn=false, pushed=0, backTo=0, fromView="exploreView";const stack=[];
 function similarity(a,b){
