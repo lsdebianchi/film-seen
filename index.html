@@ -55,6 +55,8 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 #swipe.open .art{flex:0 0 36%}
 .round{width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center}
 #swipe .round{position:absolute;top:10px;right:10px;z-index:1}
+.similarLeft{position:absolute;top:14px;left:10px;z-index:1;display:flex;gap:6px;max-width:calc(100% - 70px);padding:5px 12px;border-radius:99px;background:#6b4fbb;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}
+.similarLeft span{overflow:hidden;text-overflow:ellipsis}
 .stamp{position:absolute;padding:2px 14px;border:4px solid;border-radius:10px;font-size:28px;font-weight:800;opacity:0;background:var(--card);white-space:nowrap}
 .stamp.yes{left:18px;top:22px;color:var(--yes);transform:rotate(-12deg)}
 .stamp.dunno{right:18px;top:64px;color:var(--gold);transform:rotate(12deg)}
@@ -519,7 +521,8 @@ function addToQueue(list,front){
   const add=[];
   list.map(card).forEach(f=>{if(f.title&&!known(f)&&!queued(f)&&!add.some(x=>idOf(x)===idOf(f)))add.push(f)});
   const starter=queue.findIndex(f=>f.starter);
-  if(front===true)queue=add.concat(queue);
+  if(front==="after"){let n=0;while(queue[n]?.from)n++;queue.splice(n,0,...add)}
+  else if(front===true)queue=add.concat(queue);
   else if(front==="ahead"&&starter>=0)queue.splice(Math.max(1,starter),0,...add);
   else queue=queue.concat(add);
   return add;
@@ -532,7 +535,7 @@ async function more(auto){
   try{
     const list=await(useTmdb()?fromTmdb():fromClaude());
     if(run!==gen)outdated=true;
-    const add=outdated?[]:addToQueue(list,auto!==true?true:"ahead");
+    const add=outdated?[]:addToQueue(list,auto!==true?"after":"ahead");
     if(!outdated)dry=add.length<3;
     if(!outdated){
       if(add.length)say("Find queue regenerated with "+add.length+(add.length===1?" new title":" new titles"));
@@ -574,7 +577,7 @@ async function addSimilar(f){
       if(!res.length)res=(await tmdb(`/movie/${id}/similar`)).results;
       list=await detailsAll(res.filter(freshMovie).slice(0,12));
     }else list=await askClaude(`Suggest 12 real feature films similar to "${f.title}" (${f.year}).`);
-    const add=addToQueue(list,true);keep(add);
+    const add=addToQueue(list,true);add.forEach(x=>x.from=f.title);keep(add); // from: counted on the card
     say(add.length?add.length+(add.length===1?" film":" films")+" from "+f.title+" added to the find queue":"No new films from "+f.title+" for the find queue.");
   }catch(e){say("Could not fill the find queue: "+(e.message||e.code))}
   $("bSimilar").disabled=false;
@@ -636,6 +639,11 @@ function draw(){
   const more=el("button",null,"round");more.append(icon(open?"close":"expand"));
   more.setAttribute("aria-label",open?"Hide details":"Show details");more.onclick=toggleCard;
   if(open){const tags=el("div",null,"tags");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));if(f.hook)sw.append(el("p",f.hook,"clamp hook"));sw.append(tags)}
+  const similar=queue.filter(x=>x.from).length;
+  if(similar){
+    const count=el("div",null,"similarLeft");
+    count.append(el("span","Similar to "+(f.from||queue.find(x=>x.from).from)),el("strong",similar+" left"));sw.append(count);
+  }
   sw.append(more,el("div","KEEP","stamp yes"),el("div","PASS","stamp dunno"),el("div","TO WATCH","stamp want"),el("div","NEVER","stamp no"));
   preload();
 }
@@ -650,6 +658,7 @@ function answer(way){
     history.push({f,marks:m});
     put(clean({...f,v:VERSION,status:kept?"yes":way,watch:way==="want",great:way!=="no"&&m.great,interesting:way!=="no"&&m.interesting}));
     leaving=false;$("bUndo").disabled=false;draw();topUp();
+    if(f.from&&!queue.some(x=>x.from))say("That was the last similar film. Back to "+(queueKey.startsWith("claude:")?"Claude's list.":queueKey?"manual.":"automatic."));
   },180);
 }
 $("bUndo").onclick=()=>{if(leaving)return;const last=history.pop();if(!last)return;drop(last.f);queue.unshift(last.f);marks=last.marks;$("bUndo").disabled=!history.length;draw()};
@@ -1535,7 +1544,7 @@ draw();
     old.forEach(put); // save converted records in the new format
     if(!stale)Object.values(films).filter(f=>f.status!=="yes"&&textOnly(f)).forEach(drop);
     if(!stale)FAVS.map(f=>clean({...f,v:VERSION,status:"yes"})).filter(f=>!known(f)).forEach(put);
-    inbox=local.get("inbox",[]).map(card).filter(f=>!known(f));local.set("inbox",inbox);
+    inbox=local.get("inbox",[]).map(x=>x.from?{...card(x),from:x.from}:card(x)).filter(f=>!known(f));local.set("inbox",inbox);
     queue=[...inbox];addToQueue(SEED).forEach(f=>f.starter=true);
     ready=true;paintFilter();if(mode()!=="auto")syncFilter();draw();if(useTmdb())topUp();
   }catch(e){say(e.message||"Could not load your films. Reload to try again.",true)}
