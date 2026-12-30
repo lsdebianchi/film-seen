@@ -689,13 +689,14 @@ function filters(key){
   const f={sort:v.sort||"best",watch:old?(v.watch===false?-1:0):v.watch||0,score:!!v.score,fresh:!!v.fresh,inSimilar:v.inSimilar!==false,
     decades:old?Object.fromEntries(v.decades.map(d=>[d,1])):{...v.decades},cats:{},tags:old?Object.fromEntries((v.boost||[]).map(t=>[t,1])):{...v.tags}};
   for(const[c,n]of Object.entries(v.cats||{}))if(n)(MAIN.includes(c)?f.cats:f.tags)[c]=n;
+  for(const c of MAIN)if(f.tags[c]){f.cats[c]=f.tags[c];delete f.tags[c]} // chosen while it sat among the tags
   f.save=()=>local.set(key,{...f,save:undefined});
   f.empty=()=>!f.watch&&!f.score&&![f.decades,f.cats,f.tags].some(o=>Object.keys(o).length);
   f.clear=()=>{f.watch=0;f.score=false;f.decades={};f.cats={};f.tags={}};
   return f;
 }
-const MAIN=["animation","short"];
-const POPULAR=["horror","drama","fantasy","sci-fi","thriller","western","musical","comedy","action","adventure","crime","romance","mystery","war","documentary","family","history"];
+const MAIN=["animation","documentary","short"];
+const POPULAR=["horror","drama","fantasy","sci-fi","thriller","western","musical","comedy","action","adventure","crime","romance","mystery","war","family","history"];
 const xf=filters("explore"), wf=filters("watchFilters");
 wf.score=false; // To watch has a sort menu instead
 const hasTag=(f,t)=>{const all=tagsOf(f);return all.includes(t)||(t==="musical"&&all.includes("music"))};
