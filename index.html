@@ -33,7 +33,10 @@ header button{padding:6px 10px;font-size:14px}header #bMenu{padding:6px 8px;line
 nav{position:fixed;top:0;bottom:0;left:0;width:min(78vw,300px);z-index:11;display:flex;flex-direction:column;gap:4px;padding:18px 12px;background:var(--card);box-shadow:var(--shadow);overflow-y:auto}
 nav strong{padding:0 12px 12px;font-size:22px}
 nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;font-weight:600}
-.sheet{position:fixed;left:0;right:0;top:12vh;max-width:440px;margin:0 auto;z-index:11;width:calc(100% - 28px)}
+.sheet{position:fixed;left:0;right:0;top:6vh;max-height:86vh;max-height:86dvh;overflow-y:auto;max-width:440px;margin:0 auto;z-index:11;width:calc(100% - 28px)}
+#found button{display:flex;gap:10px;align-items:center;width:100%;margin-top:8px;padding:8px;text-align:left}
+#found img,#found .blank{flex:none;width:44px;height:66px;object-fit:cover;border-radius:6px;background:var(--line);font-size:8px}
+#found button span{display:block;min-width:0}
 #msg{position:fixed;left:14px;right:14px;bottom:14px;max-width:452px;margin:0 auto;padding:10px 14px;border-radius:12px;background:var(--ink);color:var(--bg);text-align:center;z-index:12;pointer-events:none}
 #msg:empty{display:none}
 
@@ -114,7 +117,8 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 <div id="addSheet" class="card sheet" hidden>
   <h3>Add a film</h3>
   <input id="aTitle" placeholder="Title"><div class="row"><input id="aYear" inputmode="numeric" placeholder="Year (optional)"></div>
-  <div class="row"><button id="bAdd" class="on" style="flex:1">Add to my films</button><button id="bCancel">Close</button></div>
+  <div class="row"><button id="bAdd" class="on" style="flex:1">Search</button><button id="bCancel">Close</button></div>
+  <div id="found"></div>
 </div>
 <div id="msg" role="status"></div>
 
@@ -786,7 +790,7 @@ function show(view){
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;show(b.dataset.v)});
 $("bMenu").onclick=()=>menu(true);
-document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{$("addSheet").hidden=$("shade").hidden=false;$("aTitle").focus()});
+document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{resetAdd();$("addSheet").hidden=$("shade").hidden=false;$("aTitle").focus()});
 $("shade").onclick=$("bCancel").onclick=()=>{menu(false);$("addSheet").hidden=true};
 
 /* ---------- settings ---------- */
@@ -813,29 +817,79 @@ const parseReply=text=>text.split("\n").map(l=>l.replace(/[*_`]/g,"").match(/^\s
 $("bPaste").onclick=async()=>{
   if(!ready)return;const found=parseReply($("reply").value).slice(0,60);
   if(!found.length){say("No lines like “Title (Year)” found.");return}
+  if(!sample&&!useTmdb()){say(hosted()?"Film lookup is unavailable here.":"Add a TMDB key in Settings to look films up.");return}
   $("bPaste").disabled=true;say("Looking up "+found.length+" films…",true);
-  const full=[];
-  for(const f of found){
-    let film=f;
-    if(useTmdb()){try{const hit=await search(f);if(hit)film=await details(hit.id)}catch{}}
-    full.push(film);
+  let full=[],failed=false;
+  if(useTmdb()){
+    for(const f of found){try{const hit=await search(f);if(hit)full.push(await details(hit.id))}catch{failed=true}}
+  }else{
+    try{
+      const got=await sample.json(`Identify these films: ${JSON.stringify(found)}
+Reply with only a JSON array, one item per film you are sure exists, leaving out the others. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
+      full=(Array.isArray(got)?got:[]).filter(x=>x?.title&&+x.year);
+    }catch{failed=true}
   }
   const add=addToQueue(full,true);keep(add);
-  $("bPaste").disabled=false;$("reply").value="";
+  $("bPaste").disabled=false;
+  if(!failed)$("reply").value="";
   if(add.length)show("swipeView");
-  say(add.length+" added, "+(found.length-add.length)+" already logged or queued.");
+  const missing=Math.max(0,found.length-full.length);
+  say(add.length+" added, "+(full.length-add.length)+" already in your films or queue"+(missing?", "+missing+" not found":"")+(failed?". Lookup failed, so try again.":"."));
 };
-$("bAdd").onclick=async()=>{
-  const title=$("aTitle").value.trim(),year=+$("aYear").value||0;if(!ready||!title)return;
-  let f={title,year};say("Adding…",true);$("bAdd").disabled=true;
-  try{
-    if(sample){const got=await sample.json(`Identify the film "${title}" ${year||""}. Reply with only JSON: {"title":"","year":0,"director":"","genres":[],"themes":[]}. If unsure which film it is, reply {}.`);if(got?.title)f=got}
-    else if(useTmdb()){const hit=await search(f);if(hit)f=await details(hit.id)}
-  }catch{}
-  const c=clean({...f,v:VERSION,status:"yes"}),old=films[idOf(c)];put(old?{...old,status:"yes"}:c);
+/* adding by hand: look the film up, then pick the match. A bare title is never saved. */
+let searching=0;
+function resetAdd(){searching++;$("aTitle").value=$("aYear").value="";$("found").replaceChildren();$("bAdd").disabled=false}
+const note=text=>$("found").replaceChildren(el("p",text,"mute"));
+const findFilm=f=>Object.values(films).find(x=>(f.tmdb&&x.tmdb===f.tmdb)||(norm(x.title)===norm(f.title)&&x.year&&Math.abs(x.year-f.year)<=1));
+async function matches(title,year){
+  if(useTmdb()){
+    let res=(await tmdb("/search/movie",{query:title,...(year&&{year})})).results;
+    if(!res.length&&year)res=(await tmdb("/search/movie",{query:title})).results;
+    return res.slice(0,8).map(m=>({title:m.title,year:yearOf(m),tmdb:m.id,poster:posterUrl(m.poster_path),genres:[],themes:[]}));
+  }
+  const got=await sample.json(`Which real feature films could "${title}" ${year||""} refer to? It may be misspelled, partial or in another language.
+Reply with only a JSON array of up to 5, best match first, only films you are sure exist, [] if none. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
+  return(Array.isArray(got)?got:[]).filter(x=>x?.title&&+x.year).slice(0,5);
+}
+function addFilm(f,typed){
+  const c=clean({...f,v:VERSION,status:"yes"}),old=findFilm(c);
+  const rec=old?{...old,status:"yes"}:c;
+  // replaces an earlier entry that was saved as just a title
+  Object.values(films).filter(x=>!x.year&&!x.tmdb&&[norm(c.title),norm(typed)].includes(norm(x.title))).forEach(x=>{
+    for(const k of ["watch","great","interesting"])rec[k]=rec[k]||x[k];
+    rec.mine=[...new Set([...rec.mine,...x.mine])];drop(x);
+  });
+  put(rec);
   queue=queue.filter(x=>!known(x));redraw();if(!$("seenView").hidden)list();
-  say("Added "+c.title+(c.year?" ("+c.year+")":""));$("aTitle").value=$("aYear").value="";$("bAdd").disabled=false;
-};
+  say("Added "+rec.title+" ("+rec.year+")");
+}
+function result(f,typed){
+  const b=el("button"),text=el("span"),have=findFilm(clean({...f,v:VERSION}));
+  text.append(el("strong",f.title),el("span",[f.year||"Year unknown",f.director,have&&"in your films: "+STATE[have.status]].filter(Boolean).join(" · "),"mute"));
+  b.append(poster(clean({...f,v:VERSION})),text);
+  b.onclick=async()=>{
+    const run=searching;b.disabled=true;
+    let full=f;
+    if(useTmdb()){try{full=await details(f.tmdb)}catch{say("Could not load that film. Try again.");b.disabled=false;return}}
+    if(run!==searching)return;
+    addFilm(full,typed);resetAdd();
+  };
+  return b;
+}
+async function lookUp(){
+  const title=$("aTitle").value.trim(),year=+$("aYear").value||0;
+  if(!ready||!title||$("bAdd").disabled)return;
+  if(!sample&&!useTmdb()){note(hosted()?"Film lookup is unavailable here, so films can't be added.":"Add a TMDB key in Settings to look films up.");return}
+  const run=++searching;$("bAdd").disabled=true;note("Searching…");
+  try{
+    const list=await matches(title,year);if(run!==searching)return;
+    if(list.length)$("found").replaceChildren(el("p","Tap the right one to keep it:","mute"),...list.map(f=>result(f,title)));
+    else note("No film found. Check the spelling or remove the year.");
+  }catch(e){if(run===searching)note("Search failed: "+(e.message||e.code)+". Nothing was added.")}
+  if(run===searching)$("bAdd").disabled=false;
+}
+$("bAdd").onclick=lookUp;
+$("aTitle").onkeydown=$("aYear").onkeydown=e=>{if(e.key==="Enter")lookUp()};
 async function exportFile(filename,data){
   if(downloads){try{await downloads.save({filename,data});say("Exported.")}catch{say("Export cancelled or failed.")}return}
   if(hosted()){say("Downloads are unavailable here.");return}
