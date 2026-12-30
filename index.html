@@ -115,10 +115,10 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 </style>
 </head>
 <body>
-<header><button id="bMenu" aria-label="Menu" class="iconed" data-icon="menu"></button><h1 id="title">Find</h1><div class="tools"><button id="bFilter" class="iconed" data-icon="funnel" aria-label="Suggestion filter"></button><button id="bAddTop" class="addOpen">Manual find</button></div></header>
+<header><button id="bMenu" aria-label="Menu" class="iconed" data-icon="menu"></button><h1 id="title">Find</h1><div class="tools"><button id="bFilter" class="iconed" data-icon="funnel" aria-label="Find queue mode"></button><button id="bAddTop" class="addOpen">Manual find</button></div></header>
 <div id="filterPop" class="card pop" hidden>
-  <strong>Suggestion filter</strong><p id="filterInfo" class="mute"></p>
-  <button id="fUse">Use the filter</button><button id="fSkip">Don't use it</button><button id="fClear">Clear the filter</button>
+  <strong>Find queue</strong><p id="filterInfo" class="mute"></p>
+  <button id="fSkip">Automatic</button><button id="fUse">Manual</button><button id="fClear">Clear manual picks</button>
 </div>
 <div id="shade" class="shade" hidden></div>
 <nav id="menu" hidden>
@@ -146,7 +146,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
     <button id="bInteresting" class="mark interesting iconed" data-icon="bang" aria-label="Interesting"></button>
   </div>
   <div class="legend">→ keep · ↑ to watch · ← pass · ↓ never</div>
-  <button id="bMore" class="quiet">Get more suggestions</button>
+  <button id="bMore" class="quiet">Refill find queue</button>
 </section>
 
 <section id="exploreView" hidden>
@@ -169,7 +169,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
       <button id="bEye" class="eye" data-icon="eye" aria-label="To watch"></button>
     </div>
   </div>
-  <button id="bSimilar" class="iconed" data-icon="plus">Add similar films to Find</button>
+  <button id="bSimilar" class="iconed" data-icon="plus">Add similar to find queue</button>
   <div id="similarBox"><h3 style="margin-top:18px">Similar films</h3><div id="simToggles" class="chips"></div><p id="simNote" class="mute"></p><div id="similar" class="grid"></div></div>
 </section>
 
@@ -190,13 +190,13 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 
 <section id="moreView" hidden>
   <div class="card panel">
-    <h3>Add Find suggestions</h3>
+    <h3>Fill the find queue with Claude</h3>
     <p class="mute">1. Copy the prompt and paste it into a Claude chat.<br>2. Paste Claude's reply below.</p>
     <input id="mood" placeholder="Optional wish, e.g. weird 80s animation">
     <div class="row"><button id="bPrompt">Copy prompt</button></div>
     <textarea id="promptOut" rows="4" readonly hidden></textarea>
     <textarea id="reply" rows="4" placeholder="Paste Claude's reply here"></textarea>
-    <div class="row"><button id="bPaste">Add to Find</button></div>
+    <div class="row"><button id="bPaste">Add to find queue</button></div>
   </div>
   <div class="card panel">
     <h3>Backup</h3>
@@ -499,16 +499,19 @@ function addToQueue(list,front){
 function keep(add){inbox=add.concat(inbox);local.set("inbox",inbox)}
 async function more(auto){
   if(busy||!ready)return;
-  if(!sample&&!useTmdb()){if(auto!==true)say(hosted()?"Suggestions are unavailable here.":"Add a TMDB key in Settings, or paste a list from Claude.");return}
+  if(!sample&&!useTmdb()){if(auto!==true)say(hosted()?"The find queue can't be filled here.":"Add a TMDB key in Settings, or paste a list from Claude.");return}
   busy=true;const run=gen;let outdated=false;$("bMore").disabled=true;$("bMore").textContent="Finding films…";
   try{
     const list=await(useTmdb()?fromTmdb():fromClaude());
     if(run!==gen)outdated=true;
     const add=outdated?[]:addToQueue(list,auto!==true?true:"ahead");
     if(!outdated)dry=add.length<3;
-    if(auto!==true&&!outdated)say(add.length?add.length+" new suggestions":"Nothing new that time. Try again.");
-  }catch(e){say("Suggestions failed: "+(e.message||e.code))}
-  busy=false;$("bMore").disabled=false;$("bMore").textContent="Get more suggestions";
+    if(!outdated){
+      if(add.length)say("Find queue regenerated with "+add.length+(add.length===1?" new title":" new titles"));
+      else if(auto!==true)say("No new titles for the find queue this time.");
+    }
+  }catch(e){say("Could not fill the find queue: "+(e.message||e.code))}
+  busy=false;$("bMore").disabled=false;$("bMore").textContent="Refill find queue";
   if(outdated){if(queueKey)more(true);else topUp()}
   redraw();
 }
@@ -528,7 +531,7 @@ function topUp(){
 }
 async function addSimilar(f){
   if(!f||!ready)return;
-  if(!useTmdb()&&!sample){say(hosted()?"Suggestions are unavailable here.":"Add a TMDB key in Settings first.");return}
+  if(!useTmdb()&&!sample){say(hosted()?"The find queue can't be filled here.":"Add a TMDB key in Settings first.");return}
   $("bSimilar").disabled=true;say("Finding films like "+f.title+"…",true);
   try{
     let list;
@@ -540,8 +543,8 @@ async function addSimilar(f){
       list=await detailsAll(res.filter(freshMovie).slice(0,12));
     }else list=await askClaude(`Suggest 12 real feature films similar to "${f.title}" (${f.year}).`);
     const add=addToQueue(list,true);keep(add);
-    say(add.length?add.length+" films added to Find":"No new films like this one.");
-  }catch(e){say("Suggestions failed: "+(e.message||e.code))}
+    say(add.length?add.length+(add.length===1?" film":" films")+" from "+f.title+" added to the find queue":"No new films from "+f.title+" for the find queue.");
+  }catch(e){say("Could not fill the find queue: "+(e.message||e.code))}
   $("bSimilar").disabled=false;
 }
 
@@ -591,7 +594,7 @@ function toggleCard(){const f=queue[0];if(!f||leaving)return;openCard=openCard==
 function draw(){
   const f=queue[0];sw.style.transition=sw.style.transform=sw.style.boxShadow="";sw.replaceChildren();
   const open=!!f&&openCard===idOf(f);sw.classList.toggle("open",open);paintMarks();
-  if(!f){sw.append(el("p",!ready?"Loading…":!queueKey?"No more cards yet. Get more suggestions below.":busy?"Finding films from your filter…":!sample&&!useTmdb()?"The filter needs a TMDB key (Settings).":"No new films from this filter. Add more films to it, or stop using it.","mute"));return}
+  if(!f){sw.append(el("p",!ready?"Loading…":!queueKey?"The find queue is empty. Refill it below.":busy?"Filling the find queue from your manual picks…":!sample&&!useTmdb()?"Manual mode needs a TMDB key (Settings).":"Nothing new from your manual picks. Pick more films, or switch to automatic.","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
   sw.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director,scoreText(f)].filter(Boolean).join(" · "),"mute clamp director"));
   const more=el("button",null,"round");more.append(icon(open?"close":"expand"));
@@ -1019,7 +1022,7 @@ $("bBack").onclick=$("bBack2").onclick=()=>{if(pushed)window.history.back();else
 addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden||!$("personView").hidden)goBack()});
 
 /* ---------- list ---------- */
-const FILTERS={"great":f=>f.status!=="no"&&f.great,"interesting":f=>f.status!=="no"&&f.interesting,"to watch":f=>f.status==="yes"&&f.watch,"in filter":f=>f.status!=="no"&&f.seed,"pass":f=>f.status==="dunno","never":f=>f.status==="no"};
+const FILTERS={"great":f=>f.status!=="no"&&f.great,"interesting":f=>f.status!=="no"&&f.interesting,"to watch":f=>f.status==="yes"&&f.watch,"manual picks":f=>f.status!=="no"&&f.seed,"pass":f=>f.status==="dunno","never":f=>f.status==="no"};
 function list(fresh){
   options($("fState"),"All kept",Object.keys(FILTERS));
   options($("fTag"),"Any tag",[...new Set(Object.values(films).flatMap(baseTags))].sort());
@@ -1032,7 +1035,7 @@ function list(fresh){
   if(!rows.length)$("list").append(el("p","No films match.","mute"));
 }
 /* a long swipe on a row: left changes the verdict, right sets the marks */
-const MARKS=[["great","star","Great"],["interesting","bang","Interesting"],["watch","eye","To watch"],["seed","funnel","In filter"]];
+const MARKS=[["great","star","Great"],["interesting","bang","Interesting"],["watch","eye","To watch"],["seed","funnel","Manual pick"]];
 /* a title typed by hand that never matched a film: nothing to remember, so Pass or Never deletes it */
 const textOnly=f=>!f.year||(!f.tmdb&&!f.director&&!f.hook&&!f.genres.length&&!f.themes.length);
 const verdictText=(f,status)=>f.title+": "+(films[idOf(f)]?STATE[status].toLowerCase():"deleted");
@@ -1128,18 +1131,20 @@ $("q").oninput=soon(()=>list(true),350);$("fState").onchange=$("fTag").onchange=
 function paintFilter(){
   const n=seedFilms().length,on=filtering(),b=$("bFilter");
   b.classList.toggle("on",on);b.replaceChildren(icon("funnel"),...(on?[String(n)]:[]));
-  b.setAttribute("aria-label","Suggestion filter"+(on?", on":", off"));
-  $("filterInfo").textContent=n?(on?"On. Find suggests from ":"Off. It holds ")+n+(n===1?" film.":" films."):"Empty. In List, swipe a film right and tap In filter.";
+  b.setAttribute("aria-label","Find queue: "+(on?"manual":"automatic"));
+  const picks=n+(n===1?" manual pick":" manual picks");
+  $("filterInfo").textContent=on?"Manual: the queue fills from your "+picks+".":"Automatic: the queue fills from all your kept films."+(n?" You have "+picks+".":" For manual, first mark films as Manual pick (swipe right in List).");
+  $("fUse").textContent=n?"Manual ("+n+")":"Manual";
   $("fUse").className=on?"on":"";$("fSkip").className=on?"":"on";$("fUse").disabled=$("fClear").disabled=!n;
 }
 function useFilter(on){
   local.set("filterOn",on);$("filterPop").hidden=true;paintFilter();syncFilter();redraw();
-  if(!$("swipeView").hidden)return;say(on?"Filter on. Find now suggests from it.":"Filter off.");
+  if(!$("swipeView").hidden)return;say(on?"Find queue: manual":"Find queue: automatic");
 }
 $("bFilter").onclick=()=>{paintFilter();$("filterPop").hidden=!$("filterPop").hidden};
 $("fUse").onclick=()=>useFilter(true);
 $("fSkip").onclick=()=>useFilter(false);
-$("fClear").onclick=()=>{seedFilms().forEach(f=>{f.seed=false;put(f)});useFilter(false);say("Filter cleared.");if(!$("exploreView").hidden)explore()};
+$("fClear").onclick=()=>{seedFilms().forEach(f=>{f.seed=false;put(f)});useFilter(false);say("Manual picks cleared.");if(!$("exploreView").hidden)explore()};
 addEventListener("pointerdown",e=>{if(!e.target.closest("#filterPop,#bFilter"))$("filterPop").hidden=true});
 /* the header leaves while scrolling down and comes back on the first scroll up */
 const bar=document.querySelector("header");let lastY=0;
@@ -1210,7 +1215,7 @@ Reply with only a JSON array, one item per film you are sure exists, leaving out
   if(!failed)$("reply").value="";
   if(add.length)show("swipeView");
   const missing=Math.max(0,found.length-full.length);
-  say(add.length+" added, "+(full.length-add.length)+" already in your films or queue"+(missing?", "+missing+" not found":"")+(failed?". Lookup failed, so try again.":"."));
+  say(add.length+" added to the find queue, "+(full.length-add.length)+" already in your films or queue"+(missing?", "+missing+" not found":"")+(failed?". Lookup failed, so try again.":"."));
 };
 /* adding by hand: look the film up, then pick the match. A bare title is never saved. */
 let searching=0;
@@ -1218,7 +1223,7 @@ const last={list:[],typed:""};
 function renderFound(){
   if(!last.list.length)return;
   const more=passRest(last.list,"search:"+last.typed,()=>{const y=$("addSheet").scrollTop;renderFound();$("addSheet").scrollTop=y});
-  $("found").replaceChildren(el("p","Tap a film to look at it, or the funnel to keep it and filter by it:","mute"),...last.list.map(f=>result(f,last.typed)),...(more?[more]:[]));
+  $("found").replaceChildren(el("p","Tap a film to look at it, or the funnel to keep it as a manual pick:","mute"),...last.list.map(f=>result(f,last.typed)),...(more?[more]:[]));
 }
 function resetAdd(){last.list=[];searching++;clearTimeout(typing);$("aTitle").value=$("aYear").value="";$("found").replaceChildren();$("bAdd").disabled=false}
 const note=text=>$("found").replaceChildren(el("p",text,"mute"));
@@ -1240,13 +1245,13 @@ function addFilm(f,typed,seed){
   if(seed)rec.seed=true;
   put(rec);paintFilter();
   queue=queue.filter(x=>!known(x));redraw();if(!$("seenView").hidden)list();
-  say("Added "+rec.title+" ("+rec.year+")"+(seed?", in the filter":""));
+  say("Added "+rec.title+" ("+rec.year+")"+(seed?", as a manual pick":""));
 }
 function result(f,typed){
   const box=el("div",null,"pick"),main=el("button",null,"main"),text=el("span"),side=el("button",null,"toFilter"),have=findFilm(clean({...f,v:VERSION}));
   text.append(el("strong",f.title),el("span",[f.year||"Year unknown",f.director,have&&"in your films: "+STATE[have.status]].filter(Boolean).join(" · "),"mute"));
   main.append(poster(clean({...f,v:VERSION})),text);
-  side.append(icon("funnel"));side.setAttribute("aria-label","Keep and put in the suggestion filter: "+f.title);
+  side.append(icon("funnel"));side.setAttribute("aria-label","Keep as a manual pick: "+f.title);
   const load=async()=>{
     const run=searching;main.disabled=side.disabled=true;
     let full=f;
@@ -1267,7 +1272,7 @@ function result(f,typed){
 /* shortcut from the add sheet to suggestions from the filter */
 function paintSuggest(){
   const n=seedFilms().length,b=$("bSuggest");
-  b.hidden=!n;b.replaceChildren(icon("funnel"),"Suggest from the filter ("+n+")");
+  b.hidden=!n;b.replaceChildren(icon("funnel"),"Start manual find queue ("+n+")");
 }
 async function lookUp(live){
   const title=$("aTitle").value.trim(),year=$("aYear").value.trim().length===4?+$("aYear").value||0:0;
@@ -1317,7 +1322,7 @@ $("bOkey").onclick=async()=>{
   local.set("omdbKey",$("okey").value.trim());omdbBroken=false;dry=false;
   if(!$("okey").value.trim()){say("Key removed.");return}
   say("Checking the key…",true);
-  try{await omdb("tt0133093");say("Key works. Tap Get more suggestions on Find.")}catch(e){say("That key didn't work: "+e.message)}
+  try{await omdb("tt0133093");say("Key works. Tap Refill find queue on Find.")}catch(e){say("That key didn't work: "+e.message)}
 };
 $("bKey").onclick=()=>{local.set("tmdbKey",$("key").value.trim());looked.clear();say("Key saved.");redraw();preload()};
 
