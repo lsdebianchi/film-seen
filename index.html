@@ -25,7 +25,8 @@ h3{margin:0 0 6px;font-size:16px}
 [hidden]{display:none!important}
 
 /* header and menu */
-header{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+header{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:8;margin:-8px -10px 0;padding:8px 10px 6px;background:var(--bg);transition:transform .2s}
+header.away{transform:translateY(-100%)}
 header h1{margin:0;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header button{padding:6px 10px;font-size:14px}header #bMenu{padding:6px 8px;line-height:0}
 .tools{margin-left:auto;display:flex;gap:6px;flex:none}header #bFilter{min-width:38px;line-height:0;gap:4px}#bFilter .ic{width:18px;height:18px}#bFilter.on{background:#6b4fbb;border-color:#6b4fbb;color:#fff;line-height:1}
@@ -661,13 +662,13 @@ function mix(ranked,pool,n){
 }
 const watcher=window.IntersectionObserver&&new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){watcher.unobserve(e.target);e.target.load()}}),{rootMargin:"300px"});
 const extra=new Map(); // films that are not in my collection yet
-function tile({f,wild,fresh}){
+function tile({f,wild,fresh,plain}){
   const t=el("div",null,"tile"+(wild?" wild":"")+(fresh?" new":"")), open=el("button",null,"open");let img=poster(f);
   if(fresh){extra.set(idOf(f),f);open.setAttribute("aria-label",f.title+", not in your films")}
   if(img.tagName==="IMG")img.loading="lazy";
   open.append(img,el("span",f.title+(xf.score&&points(f)?" · "+(f.meta||f.vote):"")));open.onclick=()=>openFilm(idOf(f));
   t.append(open);
-  if(f.watch)t.append(watchBadge());
+  if(f.watch&&!plain)t.append(watchBadge());
   if(f.great||f.interesting||f.seed)t.append(markIcons(f,"badge"));
   t.load=()=>findPoster(f,()=>{const n=poster(f);img.replaceWith(n);img=n});
   if(watcher)watcher.observe(t);
@@ -710,7 +711,7 @@ function explore(){
 }
 function watchList(){
   const rows=wanted().sort((a,b)=>a.title.localeCompare(b.title));
-  $("watch").replaceChildren(...rows.map(f=>tile({f,wild:false})));
+  $("watch").replaceChildren(...rows.map(f=>tile({f,plain:true})));
   if(!rows.length)$("watch").append(el("p","Nothing yet. Swipe a card up on Find.","mute"));
 }
 /* fill in director, keywords and synopsis for films that only have short tags */
@@ -973,6 +974,15 @@ $("fUse").onclick=()=>useFilter(true);
 $("fSkip").onclick=()=>useFilter(false);
 $("fClear").onclick=()=>{seedFilms().forEach(f=>{f.seed=false;put(f)});useFilter(false);say("Filter cleared.");if(!$("exploreView").hidden)explore()};
 addEventListener("pointerdown",e=>{if(!e.target.closest("#filterPop,#bFilter"))$("filterPop").hidden=true});
+/* the header leaves while scrolling down and comes back on the first scroll up */
+const bar=document.querySelector("header");let lastY=0;
+addEventListener("scroll",()=>{
+  const y=Math.max(0,Math.min(scrollY,document.documentElement.scrollHeight-innerHeight)); // ignore the bounce at both ends
+  if(y<60)bar.classList.remove("away");
+  else if(Math.abs(y-lastY)<6)return;
+  else{bar.classList.toggle("away",y>lastY);if(y>lastY)$("filterPop").hidden=true}
+  lastY=y;
+},{passive:true});
 function menu(open){
   if(open)$("wanted").textContent="("+wanted().length+")";
   $("menu").hidden=$("shade").hidden=!open;if(open)$("addSheet").hidden=true;
@@ -984,7 +994,7 @@ function show(view){
   $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";$("bFilter").hidden=view!=="swipeView"&&view!=="exploreView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
   if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="watchView")watchList();
   if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();
-  scrollTo(0,0);
+  scrollTo(0,0);bar.classList.remove("away");lastY=0;
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;show(b.dataset.v)});
 $("bMenu").onclick=()=>menu(true);
