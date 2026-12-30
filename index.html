@@ -106,8 +106,12 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .detailWrap{position:relative;margin-top:8px}
 .hero img,.hero .blank{display:block;width:60%;margin:8px auto;aspect-ratio:2/3;object-fit:cover;border-radius:14px;background:var(--line)}
 .hero .blank{display:flex}
+.hero.small img,.hero.small .blank{width:40%}
 .corner{position:absolute;top:0;right:0;display:flex;flex-direction:column;gap:8px}
 .corner .eye{width:40px;height:40px}
+#bSimilar{width:100%;margin-top:10px}
+.people{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.people button{padding:5px 11px;font-size:13px;border-radius:99px}.people .mute{margin-left:2px}
+.tile .quickAdd{position:absolute;top:4px;right:4px;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1b7a47;border-color:#1b7a47;color:#fff}
 </style>
 </head>
 <body>
@@ -163,10 +167,16 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
     <div id="detail"></div>
     <div class="corner">
       <button id="bEye" class="eye" data-icon="eye" aria-label="To watch"></button>
-      <button id="bSimilar" class="round" data-icon="plus" aria-label="Add similar films to Find" title="Add similar films to Find"></button>
     </div>
   </div>
+  <button id="bSimilar" class="iconed" data-icon="plus">Add similar films to Find</button>
   <div id="similarBox"><h3 style="margin-top:18px">Similar films</h3><div id="simToggles" class="chips"></div><p id="simNote" class="mute"></p><div id="similar" class="grid"></div></div>
+</section>
+
+<section id="personView" hidden>
+  <button id="bBack2" class="iconed" data-icon="back">Back</button>
+  <p id="personNote" class="mute"></p>
+  <div id="person" class="grid"></div>
 </section>
 
 <section id="seenView" hidden>
@@ -664,11 +674,11 @@ function mix(ranked,pool,n){
 }
 const watcher=window.IntersectionObserver&&new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){watcher.unobserve(e.target);e.target.load()}}),{rootMargin:"300px"});
 const extra=new Map(); // films that are not in my collection yet
-function tile({f,wild,fresh,plain}){
+function tile({f,wild,fresh,plain,quick}){
   const t=el("div",null,"tile"+(wild?" wild":"")+(fresh?" new":"")), open=el("button",null,"open");let img=poster(f);
   if(fresh){extra.set(idOf(f),f);open.setAttribute("aria-label",f.title+", not in your films")}
   if(img.tagName==="IMG")img.loading="lazy";
-  open.append(img,el("span",f.title+(xf.score&&points(f)?" · "+(f.meta||f.vote):"")));open.onclick=()=>openFilm(idOf(f));
+  open.append(img,el("span",f.title+(xf.score&&points(f)?" · "+(f.meta||f.vote):"")));open.onclick=()=>openFilm(idOf(f),quick);
   t.append(open);
   if(f.watch&&!plain)t.append(watchBadge());
   if(f.great||f.interesting||f.seed)t.append(markIcons(f,"badge"));
@@ -677,21 +687,22 @@ function tile({f,wild,fresh,plain}){
   return t;
 }
 const quality=f=>(f.great?4:2)+(f.interesting?.5:0)-(f.watch?.5:0);
-/* only the posters you can reach are built; more arrive as you scroll */
-let waiting=[], returning=0; // returning: posters to rebuild after Back, to keep the place
-const gridEnd=el("div");gridEnd.style.height="1px";
-function fillMore(){$("grid").append(...waiting.splice(0,30).map(tile))}
-const endWatcher=window.IntersectionObserver&&new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&waiting.length){fillMore();endWatcher.unobserve(gridEnd);endWatcher.observe(gridEnd)}},{rootMargin:"600px"});
-function fillGrid(list){
-  waiting=list;$("grid").replaceChildren();fillMore();
-  while(waiting.length&&$("grid").childElementCount<returning)fillMore();
-  returning=0;
-  if(endWatcher){$("grid").after(gridEnd);endWatcher.unobserve(gridEnd);endWatcher.observe(gridEnd)}
-  else while(waiting.length)fillMore();
+/* long lists: build only what you can reach, more arrives as you scroll.
+   keep = how many to rebuild at once, so that a redraw does not lose your place */
+function pager(box,make){
+  let waiting=[];const end=el("div");end.style.height="1px";
+  const more=()=>box.append(...waiting.splice(0,30).map(make));
+  const watch=window.IntersectionObserver&&new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&waiting.length){more();watch.unobserve(end);watch.observe(end)}},{rootMargin:"600px"});
+  return(list,keep)=>{
+    waiting=[...list];box.replaceChildren();more();
+    while(waiting.length&&(!watch||box.childElementCount<keep))more();
+    if(watch){box.after(end);watch.unobserve(end);watch.observe(end)}
+  };
 }
-function explore(){
+let gridPages,listPages;
+function explore(fresh){
   const all=accepted(), counts={};
-  const after=fn=>()=>{fn();remember();explore()};
+  const after=fn=>()=>{fn();remember();explore(true)};
   all.forEach(f=>tagsOf(f).forEach(t=>counts[t]=(counts[t]||0)+1));
   const scored=all.some(f=>points(f));
   const clear=xf.watch&&!xf.decades.size&&!Object.values(xf.cats).some(Boolean)&&!xf.boost.size&&!xf.score;
@@ -721,7 +732,7 @@ function explore(){
   const key=new Map(found.map(f=>[f,[boosts(f),xf.score?points(f):quality(f),dice(f)]]));
   const ranked=[...found].sort((a,b)=>{const x=key.get(a),y=key.get(b);return y[0]-x[0]||y[1]-x[1]||x[2]-y[2]});
   $("xTotal").textContent=found.length+" films";
-  fillGrid(xf.score?ranked.map(f=>({f})):mix(ranked,found,15).map(x=>({f:x.f})));
+  (gridPages||=pager($("grid"),tile))(xf.score?ranked.map(f=>({f})):mix(ranked,found,15).map(x=>({f:x.f})),fresh===true?0:$("grid").childElementCount);
   if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Keep some films on Find first.","mute"));
 }
 function watchList(){
@@ -754,7 +765,7 @@ $("xq").oninput=()=>exploreSoon();
 $("xTag").onchange=()=>{if($("xTag").value)xf.boost.add($("xTag").value);$("xTag").value="";remember();explore()};
 
 /* ---------- film page ---------- */
-let current=null, editing=false, pushed=0, backTo=0, fromView="exploreView";const stack=[];
+let current=null, editing=false, quickView=false, person=null, sheetReturn=false, pushed=0, backTo=0, fromView="exploreView";const stack=[];
 function similarity(a,b){
   const at=new Set(baseTags(a)), dirs=new Set(a.director.split(", ").filter(Boolean));
   const genres=new Set(a.genres.map(g=>ALIAS[g]||g));
@@ -784,29 +795,130 @@ function filmPage(){
   $("title").textContent=f.title;
   const hero=el("div",null,"hero");hero.append(poster(f));
   findPoster(f,filmPage);
-  const mine=!!films[current];
-  const marksRow=markIcons(f,"flags");marksRow.prepend(!mine?"Not in your films":f.status==="yes"?(f.watch?"To watch":""):STATE[f.status]);
+  const mine=!!films[current], quick=!mine||quickView;
+  if(quick)hero.classList.add("small");
+  if(!mine)fillIn(current,f);
+  const marksRow=markIcons(f,"flags");marksRow.prepend(!mine?"Not in your films":f.status==="yes"?(f.watch?"To watch":quick?"Kept":""):STATE[f.status]);
   const edit=toggle(editing?"Done":"Edit",editing,()=>{editing=!editing},filmPage);edit.style.margin="8px 0";
-  $("detail").replaceChildren(hero,el("h2",f.title),el("div",[f.year||"",f.director,scoreText(f)].filter(Boolean).join(" · "),"mute"),marksRow,
-    ...(f.hook?[el("p",f.hook)]:[]),...(mine?[edit,...(editing?editor(f):[tagList(f)])]:[addRow(f),tagList(f)]));
+  $("detail").replaceChildren(hero,el("h2",f.title),el("div",[f.year||"",scoreText(f)].filter(Boolean).join(" · "),"mute"),peopleRow(current,f),marksRow,
+    ...(quick?decide(f):[]),...(f.hook?[el("p",f.hook)]:[]),...(quick?[tagList(f)]:[edit,...(editing?editor(f):[tagList(f)])]));
+  $("bEye").hidden=quick||f.status!=="yes";$("bEye").classList.toggle("on",!!f.watch);$("bEye").setAttribute("aria-pressed",!!f.watch);
   const exploring=fromView==="exploreView";
-  $("bEye").hidden=!mine||f.status!=="yes";$("bEye").classList.toggle("on",f.watch);$("bEye").setAttribute("aria-pressed",f.watch);
-  $("similarBox").hidden=!exploring;$("bSimilar").hidden=!exploring||!mine;
-  if(!exploring)return;
-  similarList(f);
+  $("similarBox").hidden=!exploring;
+  if(exploring)similarList(f);
 }
-/* a new film opened from Similar: decide about it right there */
-function addRow(f){
-  const box=el("div",null,"row nowrap");
+/* a film from a search or a filmography comes with little detail: fetch the rest once */
+const filled=new Set();
+async function fillIn(id,f){
+  if(!useTmdb()||!f.tmdb||f.hook||filled.has(id))return;filled.add(id);
+  try{
+    const d=card(await details(f.tmdb));await addScores([d]);
+    extra.set(id,{...d,title:f.title,year:f.year||d.year});
+    if(current===id&&!$("filmView").hidden&&!films[id])filmPage();
+  }catch{filled.delete(id)}
+}
+/* replaces an earlier entry that was saved as just a title */
+function replaceTextOnly(rec,typed){
+  Object.values(films).filter(x=>x!==rec&&textOnly(x)&&((rec.tmdb&&x.tmdb===rec.tmdb)||[norm(rec.title),norm(typed||"")].includes(norm(x.title)))).forEach(x=>{
+    for(const k of ["watch","great","interesting"])rec[k]=rec[k]||x[k];
+    rec.mine=[...new Set([...rec.mine,...x.mine])];drop(x);
+  });
+}
+/* put a film that is not saved yet into my films, as kept */
+function adopt(f){
+  const rec=clean({...f,v:VERSION,status:"yes"});
+  replaceTextOnly(rec,last.typed);put(rec);queue=queue.filter(x=>!known(x));
+  return rec;
+}
+/* quick choices: verdict first, then marks. Nothing is saved until one is tapped. */
+function decide(f){
+  const mine=!!films[current], verdict=el("div",null,"row nowrap"), marks=el("div",null,"row nowrap");
   for(const [label,status,watch] of [["Keep","yes",false],["To watch","yes",true],["Pass","dunno",false],["Never","no",false]]){
-    const b=el("button",label);b.style.flex=1;
+    const b=el("button",label,mine&&f.status===status&&!!f.watch===watch?"on":"");b.style.flex=1;
     b.onclick=()=>{
-      put(clean({...f,v:VERSION,status,watch}));queue=queue.filter(x=>!known(x));
-      say(f.title+": "+(watch?"kept, to watch":STATE[status].toLowerCase()));filmPage();
+      const rec=mine?films[current]:adopt(f);current=idOf(rec);
+      rec.watch=watch;setState(rec,status);paintFilter();
+      say(watch?rec.title+": kept, to watch":verdictText(rec,status));filmPage();
     };
-    box.append(b);
+    verdict.append(b);
   }
+  for(const [key,name,label] of MARKS.filter(m=>m[0]!=="watch")){
+    const b=el("button",null,"iconed"+(mine&&f[key]?" on":""));b.append(icon(name),label);b.style.flex=1;b.disabled=mine&&f.status==="no";
+    b.onclick=()=>{
+      const rec=mine?films[current]:adopt(f);current=idOf(rec);
+      setMark(rec,key);paintFilter();if(!mine)say(rec.title+": kept, "+label.toLowerCase());filmPage();
+    };
+    marks.append(b);
+  }
+  return[verdict,marks];
+}
+/* ---------- director and cast ---------- */
+const credits=new Map();
+const namesOf=f=>f.director.split(", ").filter(Boolean).map(name=>({name,id:0,role:"director"}));
+function peopleRow(id,f){
+  const box=el("div",null,"people");
+  const paint=({directors,cast})=>{
+    const chips=list=>list.map(p=>{const b=el("button",p.name);b.onclick=()=>openPerson(p);return b});
+    box.replaceChildren(...(directors.length?[el("span","Director","mute"),...chips(directors)]:[]),...(cast.length?[el("span","Cast","mute"),...chips(cast)]:[]));
+  };
+  const got=credits.get(id);
+  if(got){paint(got);return box}
+  if(sample||useTmdb())paint({directors:namesOf(f),cast:[]});else box.append(el("span",f.director,"mute"));
+  if(useTmdb())(async()=>{
+    try{
+      const tid=f.tmdb||(await search(f))?.id;if(!tid)return;
+      const c=await tmdb(`/movie/${tid}/credits`);
+      const found={directors:c.crew.filter(p=>p.job==="Director").map(p=>({id:p.id,name:p.name,role:"director"})),cast:c.cast.slice(0,4).map(p=>({id:p.id,name:p.name,role:"actor"}))};
+      credits.set(id,found);paint(found);
+    }catch{}
+  })();
   return box;
+}
+const filmographies=new Map();
+const personKey=p=>p.role+":"+(p.id||norm(p.name));
+async function filmography(p){
+  if(useTmdb()){
+    const id=p.id||(await tmdb("/search/person",{query:p.name})).results[0]?.id;if(!id)throw new Error("TMDB doesn't know this name");
+    const c=await tmdb(`/person/${id}/movie_credits`);
+    const raw=p.role==="director"?c.crew.filter(m=>m.job==="Director")
+      :c.cast.filter(m=>!/\b(self|himself|herself)\b/i.test(m.character||"")&&!m.genre_ids?.some(g=>g===99||g===10770));
+    return[...new Map(raw.filter(m=>yearOf(m)&&m.vote_count>=20).map(m=>[m.id,m])).values()]
+      .map(m=>card({title:m.title,year:yearOf(m),tmdb:m.id,poster:posterUrl(m.poster_path),vote:weighted(m)}))
+      .sort((a,b)=>b.vote-a.vote).slice(0,60);
+  }
+  const got=await sample.json(`List up to 24 feature films ${p.role==="director"?"directed by":"starring"} ${p.name}, best regarded first. Only films you are sure of.
+Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
+  return(Array.isArray(got)?got:[]).filter(x=>x?.title&&+x.year).map(card);
+}
+function personPage(){
+  const p=person;if(!p)return;
+  $("title").textContent=p.name;
+  const key=personKey(p);let e=filmographies.get(key);
+  if(!e){
+    filmographies.set(key,e={list:[],loading:true,error:""});
+    filmography(p).then(l=>e.list=l,err=>{e.error=err.message||err.code;filmographies.delete(key)})
+      .finally(()=>{e.loading=false;if(person===p&&!$("personView").hidden)paintPerson(p,e)});
+  }
+  paintPerson(p,e);
+}
+function paintPerson(p,e){
+  const what=p.role==="director"?"Directed by ":"With ";
+  $("personNote").textContent=e.loading?"Loading films…":e.error?"Could not load: "+e.error:!e.list.length?"No films found.":what+p.name+". Blue border: not in your films; + keeps it.";
+  $("person").replaceChildren(...e.list.map(f=>{
+    const have=findFilm(f), t=tile(have?{f:have,quick:true}:{f,fresh:true,quick:true});
+    t.querySelector(".open span:last-child").textContent=[f.title,f.year,have&&have.status!=="yes"&&STATE[have.status]].filter(Boolean).join(" · ");
+    if(!have){
+      const add=el("button",null,"quickAdd");add.append(icon("plus"));add.setAttribute("aria-label","Keep "+f.title);
+      add.onclick=async()=>{
+        add.disabled=true;let full=f;
+        if(useTmdb()){try{full=card(await details(f.tmdb))}catch{say("Could not load that film. Try again.");add.disabled=false;return}}
+        if(findFilm(full))return;
+        const rec=adopt(full);say("Kept "+rec.title);if(person===p&&!$("personView").hidden){const y=scrollY;paintPerson(p,e);scrollTo(0,y)}
+      };
+      t.append(add);
+    }
+    return t;
+  }));
 }
 /* new films like this one, fetched once per film */
 const newLike=new Map();
@@ -850,25 +962,40 @@ function similarList(f){
   if(!tiles.length&&!note)$("similar").append(el("p","Nothing similar yet.","mute"));
 }
 $("bEye").onclick=()=>{const f=films[current];if(!f)return;f.watch=!f.watch;put(f);say(f.watch?"Added to To watch":"Removed from To watch");filmPage()};
-$("bSimilar").onclick=()=>addSimilar(films[current]);
-function openFilm(id){
-  if(films[id])extra.delete(id);
-  if($("filmView").hidden){backTo=window.scrollY;fromView=["seenView","watchView"].find(v=>!$(v).hidden)||"exploreView"}else stack.push(current);
-  current=id;editing=false;
-  try{window.history.pushState({film:1},"");pushed++}catch{}
-  show("filmView");
-}
-function goBack(){
+$("bSimilar").onclick=()=>addSimilar(films[current]||extra.get(current));
+const ROOTS=["swipeView","seenView","watchView","exploreView","moreView"];
+/* remember where we are before going to a film or a person */
+function leave(){
+  if(!$("filmView").hidden)stack.push({id:current,quick:quickView,y:scrollY});
+  else if(!$("personView").hidden)stack.push({person,y:scrollY});
+  else{
+    backTo=scrollY;fromView=ROOTS.find(v=>!$(v).hidden)||"exploreView";
+    sheetReturn=!$("addSheet").hidden;if(sheetReturn)$("addSheet").hidden=$("shade").hidden=true;
+  }
   editing=false;
-  if(stack.length){current=stack.pop();show("filmView")}
-  else{current=null;if(fromView==="exploreView")returning=$("grid").childElementCount;show(fromView);scrollTo(0,backTo)}
+  try{window.history.pushState({film:1},"");pushed++}catch{}
 }
-$("bBack").onclick=()=>{if(pushed)window.history.back();else goBack()};
-addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden)goBack()});
+function openFilm(id,quick){
+  if(films[id])extra.delete(id);
+  leave();current=id;quickView=!!quick;show("filmView");
+}
+function openPerson(p){leave();person=p;current=null;show("personView")}
+function goBack(){
+  editing=false;const to=stack.pop();
+  if(to?.person){person=to.person;current=null;show("personView");scrollTo(0,to.y)}
+  else if(to){current=to.id;quickView=to.quick;show("filmView");scrollTo(0,to.y)}
+  else{
+    current=null;person=null;
+    show(fromView);scrollTo(0,backTo);
+    if(sheetReturn){sheetReturn=false;renderFound();paintSuggest();$("addSheet").hidden=$("shade").hidden=false}
+  }
+}
+$("bBack").onclick=$("bBack2").onclick=()=>{if(pushed)window.history.back();else goBack()};
+addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden||!$("personView").hidden)goBack()});
 
 /* ---------- list ---------- */
 const FILTERS={"great":f=>f.status!=="no"&&f.great,"interesting":f=>f.status!=="no"&&f.interesting,"to watch":f=>f.status==="yes"&&f.watch,"in filter":f=>f.status!=="no"&&f.seed,"pass":f=>f.status==="dunno","never":f=>f.status==="no"};
-function list(){
+function list(fresh){
   options($("fState"),"All kept",Object.keys(FILTERS));
   options($("fTag"),"Any tag",[...new Set(Object.values(films).flatMap(baseTags))].sort());
   const q=$("q").value.toLowerCase(),match=FILTERS[$("fState").value]||(f=>f.status==="yes"),t=$("fTag").value;
@@ -876,7 +1003,7 @@ function list(){
   const rows=Object.values(films).filter(f=>match(f)&&(!t||baseTags(f).includes(t))&&(!q||[f.title,f.director,f.year,...baseTags(f)].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>a.title.localeCompare(b.title));
   $("total").textContent=rows.length+" films";
-  $("list").replaceChildren(...rows.map(cachedRow));
+  (listPages||=pager($("list"),cachedRow))(rows,fresh===true?0:$("list").childElementCount);
   if(!rows.length)$("list").append(el("p","No films match.","mute"));
 }
 /* a long swipe on a row: left changes the verdict, right sets the marks */
@@ -956,7 +1083,7 @@ function cachedRow(f){
   return c.node;
 }
 const soon=(fn,ms=150)=>{let t;return()=>{clearTimeout(t);t=setTimeout(fn,ms)}};
-const exploreSoon=soon(explore,350); // wait for a pause between letters
+const exploreSoon=soon(()=>explore(true),350); // wait for a pause between letters
 function row(f){
   const d=el("div",null,"card film"),head=el("div",null,"head"),text=el("div"),thumb=el("div",null,"thumbWrap");
   let img=poster(f,"thumb");if(img.tagName==="IMG")img.loading="lazy";
@@ -970,7 +1097,7 @@ function row(f){
   if(watcher)watcher.observe(wrap);
   return wrap;
 }
-$("q").oninput=soon(list);$("fState").onchange=$("fTag").onchange=list;
+$("q").oninput=soon(()=>list(true),350);$("fState").onchange=$("fTag").onchange=()=>list(true);
 
 /* ---------- navigation ---------- */
 function paintFilter(){
@@ -1008,10 +1135,10 @@ function show(view){
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
   $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";$("bFilter").hidden=view!=="swipeView"&&view!=="exploreView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
   if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="watchView")watchList();
-  if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();
+  if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();if(view==="personView")personPage();
   scrollTo(0,0);bar.classList.remove("away");lastY=0;
 }
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;show(b.dataset.v)});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;person=null;sheetReturn=false;show(b.dataset.v)});
 $("bMenu").onclick=()=>menu(true);
 document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{resetAdd();paintSuggest();$("addSheet").hidden=$("shade").hidden=false;$("aTitle").focus()});
 $("shade").onclick=$("bCancel").onclick=()=>{menu(false);$("addSheet").hidden=true;if(!$("swipeView").hidden){syncFilter();redraw()}};
@@ -1062,7 +1189,11 @@ Reply with only a JSON array, one item per film you are sure exists, leaving out
 };
 /* adding by hand: look the film up, then pick the match. A bare title is never saved. */
 let searching=0;
-function resetAdd(){searching++;clearTimeout(typing);$("aTitle").value=$("aYear").value="";$("found").replaceChildren();$("bAdd").disabled=false}
+const last={list:[],typed:""};
+function renderFound(){
+  if(last.list.length)$("found").replaceChildren(el("p","Tap a film to look at it, or the funnel to keep it and filter by it:","mute"),...last.list.map(f=>result(f,last.typed)));
+}
+function resetAdd(){last.list=[];searching++;clearTimeout(typing);$("aTitle").value=$("aYear").value="";$("found").replaceChildren();$("bAdd").disabled=false}
 const note=text=>$("found").replaceChildren(el("p",text,"mute"));
 const findFilm=f=>Object.values(films).find(x=>!textOnly(x)&&((f.tmdb&&x.tmdb===f.tmdb)||(norm(x.title)===norm(f.title)&&x.year&&Math.abs(x.year-f.year)<=1)));
 async function matches(title,year){
@@ -1078,11 +1209,7 @@ Reply with only a JSON array of up to 5, best match first, only films you are su
 function addFilm(f,typed,seed){
   const c=clean({...f,v:VERSION,status:"yes"}),old=findFilm(c);
   const rec=old?{...old,status:"yes"}:c;
-  // replaces an earlier entry that was saved as just a title
-  Object.values(films).filter(x=>textOnly(x)&&((c.tmdb&&x.tmdb===c.tmdb)||[norm(c.title),norm(typed)].includes(norm(x.title)))).forEach(x=>{
-    for(const k of ["watch","great","interesting"])rec[k]=rec[k]||x[k];
-    rec.mine=[...new Set([...rec.mine,...x.mine])];drop(x);
-  });
+  replaceTextOnly(rec,typed);
   if(seed)rec.seed=true;
   put(rec);paintFilter();
   queue=queue.filter(x=>!known(x));redraw();if(!$("seenView").hidden)list();
@@ -1093,14 +1220,21 @@ function result(f,typed){
   text.append(el("strong",f.title),el("span",[f.year||"Year unknown",f.director,have&&"in your films: "+STATE[have.status]].filter(Boolean).join(" · "),"mute"));
   main.append(poster(clean({...f,v:VERSION})),text);
   side.append(icon("funnel"));side.setAttribute("aria-label","Keep and put in the suggestion filter: "+f.title);
-  const pick=async seed=>{
+  const load=async()=>{
     const run=searching;main.disabled=side.disabled=true;
     let full=f;
-    if(useTmdb()){try{full=await details(f.tmdb)}catch{say("Could not load that film. Try again.");main.disabled=side.disabled=false;return}}
-    if(run!==searching)return;
-    addFilm(full,typed,seed);resetAdd();paintSuggest();$("aTitle").focus();
+    if(useTmdb()){try{full=await details(f.tmdb)}catch{say("Could not load that film. Try again.");full=null}}
+    main.disabled=side.disabled=false;
+    return run===searching?full:null;
   };
-  main.onclick=()=>pick(false);side.onclick=()=>pick(true);
+  main.onclick=async()=>{
+    const full=await load();if(!full)return;
+    last.typed=typed;
+    const c=card(full),owned=findFilm(c),id=idOf(owned||c);
+    if(!owned)extra.set(id,c);
+    openFilm(id,true);
+  };
+  side.onclick=async()=>{const full=await load();if(!full)return;addFilm(full,typed,true);resetAdd();paintSuggest();$("aTitle").focus()};
   box.append(main,side);return box;
 }
 /* shortcut from the add sheet to suggestions from the filter */
@@ -1117,7 +1251,8 @@ async function lookUp(live){
   if(!live){$("bAdd").disabled=true;note("Searching…")}else if(!$("found").firstChild)note("Searching…");
   try{
     const list=await matches(title,year);if(run!==searching)return;
-    if(list.length)$("found").replaceChildren(el("p","Tap a film to keep it, or the funnel to also filter by it:","mute"),...list.map(f=>result(f,title)));
+    last.list=list;last.typed=title;
+    if(list.length)renderFound();
     else note("No film found. Check the spelling or remove the year.");
   }catch(e){if(run===searching)note("Search failed: "+(e.message||e.code)+". Nothing was added.")}
   if(run===searching)$("bAdd").disabled=false;
