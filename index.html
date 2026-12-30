@@ -84,7 +84,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .tile .eye{display:flex;position:absolute;top:4px;right:4px;width:26px;height:26px;pointer-events:none}.tile .eye .ic{width:16px;height:16px}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
 .chips{scrollbar-width:none;margin:6px 0}.chips::-webkit-scrollbar{display:none}
-#chips{display:contents}.chips select{flex:none;width:auto;padding:4px 8px;font-size:16px;border-radius:99px}
+.chips select{flex:none;width:auto;padding:4px 8px;font-size:16px;border-radius:99px}
 .chips button.not{border-color:var(--no);color:var(--no);text-decoration:line-through}
 .tile.new img,.tile.new .blank{outline:2px solid rgba(60,140,220,.6);outline-offset:3px}
 .swipeRow{position:relative;margin-bottom:8px;border-radius:20px;overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 88px}
@@ -157,12 +157,20 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <div id="xToggles" class="chips"></div>
   <div id="xDecades" class="chips"></div>
   <div id="xCats" class="chips"></div>
-  <div class="chips"><span id="chips"></span><select id="xTag"></select></div>
+  <div id="xTags" class="chips"></div>
   <p id="xTotal" class="mute"></p>
   <div id="grid" class="grid"></div>
 </section>
 
-<section id="watchView" hidden><div id="watch" class="grid"></div></section>
+<section id="watchView" hidden>
+  <input id="wq" type="search" placeholder="Keywords: revenge, miyazaki, 1990s…">
+  <div id="wToggles" class="chips"></div>
+  <div id="wDecades" class="chips"></div>
+  <div id="wCats" class="chips"></div>
+  <div id="wTags" class="chips"></div>
+  <p id="wTotal" class="mute"></p>
+  <div id="watch" class="grid"></div>
+</section>
 
 <section id="filmView" hidden>
   <button id="bBack" class="iconed" data-icon="back">Back</button>
@@ -381,7 +389,7 @@ function upgrade(f){
 function clean(raw){
   const f=upgrade(raw);
   return{v:VERSION,title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,
-    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,seed:!!f.seed,undated:!!f.undated,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0,imdb:String(f.imdb||"")};
+    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,seed:!!f.seed,runtime:+f.runtime||0,undated:!!f.undated,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0,imdb:String(f.imdb||"")};
 }
 const card=f=>({...clean({...f,v:VERSION}),status:""});
 const accepted=()=>Object.values(films).filter(f=>f.status==="yes");
@@ -446,7 +454,7 @@ const scoreText=f=>f.meta?"Metascore "+f.meta:f.vote?"TMDB "+f.vote:"";
 async function details(id){
   const m=await tmdb("/movie/"+id,{append_to_response:"credits,keywords"});
   return{title:m.title,year:yearOf(m),director:m.credits.crew.filter(c=>c.job==="Director").map(c=>c.name).join(", "),
-    genres:m.genres.map(g=>g.name.toLowerCase()),themes:m.keywords.keywords.slice(0,8).map(k=>k.name),hook:m.overview,poster:posterUrl(m.poster_path),tmdb:m.id,imdb:m.imdb_id,vote:weighted(m)};
+    genres:m.genres.map(g=>g.name.toLowerCase()),themes:m.keywords.keywords.slice(0,8).map(k=>k.name),hook:m.overview,poster:posterUrl(m.poster_path),tmdb:m.id,imdb:m.imdb_id,vote:weighted(m),runtime:m.runtime||-1};
 }
 const freshMovie=m=>{const f={title:m.title,year:yearOf(m),tmdb:m.id};return !known(f)&&!queued(f)};
 const detailsAll=async list=>(await Promise.allSettled(list.map(m=>details(m.id)))).map(x=>x.value).filter(Boolean);
@@ -497,7 +505,7 @@ async function askClaude(request){
   const skip=Object.values(films).concat(queue).map(f=>f.title).slice(-600);
   const out=await sample.json(`${request}
 Never include any of these: ${JSON.stringify(skip)}
-Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
+Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence","runtime":0}.`);
   return Array.isArray(out)?out:[];
 }
 const describe=f=>f.title+" ("+f.year+"; "+[...f.genres,...f.themes].slice(0,6).join(", ")+")";
@@ -673,18 +681,41 @@ function watchBadge(){const e=el("span",null,"eye on");e.setAttribute("role","im
 
 /* ---------- explore and to watch ---------- */
 let seed=Math.random();
-/* Explore filters. cats: 1 = only these, -1 = none of these */
-const saved=local.get("explore",{});
-const xf={watch:saved.watch!==false,score:!!saved.score,decades:new Set(saved.decades||[]),cats:{...saved.cats},boost:new Set(saved.boost||[]),fresh:!!saved.fresh,inSimilar:saved.inSimilar!==false};
-const remember=()=>local.set("explore",{...xf,decades:[...xf.decades],boost:[...xf.boost]});
-const CATS=["animation","documentary","horror","sci-fi","fantasy","western","musical"];
-const hasCat=(f,c)=>{const t=baseTags(f);return t.includes(c)||(c==="musical"&&t.includes("music"))};
+/* filters of Explore and To watch. Each toggle is 1 = only these, -1 = without these, absent = ignored */
+function filters(key){
+  const v=local.get(key,{}), old=Array.isArray(v.decades); // earlier Explore filters had another shape
+  const f={watch:old?(v.watch===false?-1:0):v.watch||0,score:!!v.score,fresh:!!v.fresh,inSimilar:v.inSimilar!==false,
+    decades:old?Object.fromEntries(v.decades.map(d=>[d,1])):{...v.decades},cats:{},tags:old?Object.fromEntries((v.boost||[]).map(t=>[t,1])):{...v.tags}};
+  for(const[c,n]of Object.entries(v.cats||{}))if(n)(MAIN.includes(c)?f.cats:f.tags)[c]=n;
+  f.save=()=>local.set(key,{...f,save:undefined});
+  f.empty=()=>!f.watch&&!f.score&&![f.decades,f.cats,f.tags].some(o=>Object.keys(o).length);
+  f.clear=()=>{f.watch=0;f.score=false;f.decades={};f.cats={};f.tags={}};
+  return f;
+}
+const MAIN=["animation","short"];
+const POPULAR=["horror","drama","fantasy","sci-fi","thriller","western","musical","comedy","action","adventure","crime","romance","mystery","war","documentary","family","history"];
+const xf=filters("explore"), wf=filters("watchFilters");
+const hasTag=(f,t)=>{const all=tagsOf(f);return all.includes(t)||(t==="musical"&&all.includes("music"))};
+/* short: 40 minutes or less; without a running time, go by the tags */
+const isShort=f=>f.runtime>0?f.runtime<=40:hasTag(f,"short")||hasTag(f,"short film");
+const isMain=(f,c)=>c==="short"?isShort(f):hasTag(f,c);
 const decade=f=>f.year?Math.floor(f.year/10)*10:0;
-const passes=f=>(xf.watch||!f.watch)&&(!xf.decades.size||xf.decades.has(decade(f)))&&CATS.every(c=>!xf.cats[c]||hasCat(f,c)===(xf.cats[c]>0));
-const boosts=f=>tagsOf(f).filter(t=>xf.boost.has(t)).length;
-const flip=(set,v)=>set.has(v)?set.delete(v):set.add(v);
+const meets=(want,has)=>!want||has===(want>0);
+/* a film has one decade, so chosen decades add up; everything else narrows down */
+function passes(f,s=xf){
+  const d=decade(f), some=Object.values(s.decades).includes(1);
+  return meets(s.watch,!!f.watch)&&s.decades[d]!==-1&&(!some||s.decades[d]===1)
+    &&MAIN.every(c=>meets(s.cats[c],isMain(f,c)))&&Object.entries(s.tags).every(([t,w])=>meets(w,hasTag(f,t)));
+}
 const cap=t=>t[0].toUpperCase()+t.slice(1);
 function chip(label,on,fn){const b=toggle(label,on,fn,()=>{});b.setAttribute("aria-pressed",on);return b}
+/* a tap goes ignored → only → without → ignored */
+function tri(label,state,key,done){
+  const v=state[key]||0;
+  const b=chip((v>0?"✓ ":v<0?"✕ ":"")+label,v>0,()=>{if(v>0)state[key]=-1;else if(v<0)delete state[key];else state[key]=1;done()});
+  if(v<0)b.classList.add("not");
+  b.setAttribute("aria-label",label+(v>0?": only":v<0?": without":": ignored"));return b;
+}
 const dealt=new Map();
 function dice(f){const k=idOf(f)+seed;let v=dealt.get(k);if(v===undefined)dealt.set(k,v=roll(k));return v}
 function roll(k){let h=2166136261;for(const c of k)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
@@ -703,11 +734,11 @@ function mix(ranked,pool,n){
 }
 const watcher=window.IntersectionObserver&&new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){watcher.unobserve(e.target);e.target.load()}}),{rootMargin:"300px"});
 const extra=new Map(); // films that are not in my collection yet
-function tile({f,wild,fresh,plain,quick}){
+function tile({f,wild,fresh,plain,quick,scored=xf.score}){
   const t=el("div",null,"tile"+(wild?" wild":"")+(fresh?" new":"")), open=el("button",null,"open");let img=poster(f);
   if(fresh){extra.set(idOf(f),f);open.setAttribute("aria-label",f.title+", not in your films")}
   if(img.tagName==="IMG")img.loading="lazy";
-  open.append(img,el("span",f.title+(xf.score&&points(f)?" · "+(f.meta||f.vote):"")));open.onclick=()=>openFilm(idOf(f),quick);
+  open.append(img,el("span",f.title+(scored&&points(f)?" · "+(f.meta||f.vote):"")));open.onclick=()=>openFilm(idOf(f),quick);
   t.append(open);
   if(f.watch&&!plain)t.append(watchBadge());
   if(f.great||f.interesting||f.seed)t.append(markIcons(f,"badge"));
@@ -728,71 +759,81 @@ function pager(box,make){
     if(watch){box.after(end);watch.unobserve(end);watch.observe(end)}
   };
 }
-let gridPages,listPages;
-function explore(fresh){
-  const all=accepted(), counts={};
-  const after=fn=>()=>{fn();remember();explore(true)};
-  all.forEach(f=>tagsOf(f).forEach(t=>counts[t]=(counts[t]||0)+1));
+/* draws the filter rows of a page (p is its id prefix) over the films it can show; returns those that pass */
+function filtered(p,s,all,redraw,extras=[]){
+  const after=fn=>()=>{fn();s.save();redraw()}, done=after(()=>{});
   const scored=all.some(f=>points(f));
-  const clear=xf.watch&&!xf.decades.size&&!Object.values(xf.cats).some(Boolean)&&!xf.boost.size&&!xf.score;
-  const shuffle=chip("Shuffle",false,()=>{seed=Math.random();explore()});shuffle.classList.add("iconed");shuffle.prepend(icon("shuffle"));
-  $("xToggles").replaceChildren(
-    chip("To watch",xf.watch,after(()=>xf.watch=!xf.watch)),
-    ...(scored||useTmdb()?[chip("By score",xf.score,after(()=>xf.score=!xf.score))]:[]),
-    ...(xf.score?[]:[shuffle]),
-    ...(clear?[]:[chip("✕ Clear",false,after(()=>{xf.watch=true;xf.score=false;xf.decades.clear();xf.cats={};xf.boost.clear()}))]));
-  const decades=[...new Set([...all.map(decade).filter(Boolean),...xf.decades])].sort((a,b)=>b-a);
-  $("xDecades").replaceChildren(...decades.map(d=>chip(d+"s",xf.decades.has(d),after(()=>flip(xf.decades,d)))));
-  $("xCats").replaceChildren(...CATS.map(c=>{
-    const v=xf.cats[c]||0;
-    const b=chip((v>0?"✓ ":v<0?"✕ ":"")+cap(c),v>0,after(()=>xf.cats[c]=v===0?1:v===1?-1:0));
-    if(v<0)b.classList.add("not");
-    b.setAttribute("aria-label",cap(c)+(v>0?": only":v<0?": none":": ignored"));return b;
-  }));
-  /* lighter tags only move films to the top */
-  const skip=new Set([...CATS,"music","to watch"]);
-  const common=Object.keys(counts).filter(t=>!skip.has(t)).sort((a,b)=>(b==="great"||b==="interesting")-(a==="great"||a==="interesting")||counts[b]-counts[a]||a.localeCompare(b));
-  const chips=[...new Set([...xf.boost,...common])].slice(0,Math.max(12,xf.boost.size));
-  $("chips").replaceChildren(...chips.map(t=>chip(t,xf.boost.has(t),after(()=>flip(xf.boost,t)))));
-  options($("xTag"),"More tags…",Object.keys(counts).filter(t=>!skip.has(t)).sort());
-  const words=$("xq").value.toLowerCase().split(/\s+/).filter(Boolean);
+  $(p+"Toggles").replaceChildren(...extras,
+    ...(scored||useTmdb()?[chip("By score",s.score,after(()=>s.score=!s.score))]:[]),
+    ...(s.empty()?[]:[chip("✕ Clear",false,after(s.clear))]));
+  const decades=[...new Set([...all.map(decade).filter(Boolean),...Object.keys(s.decades).map(Number)])].sort((a,b)=>b-a);
+  $(p+"Decades").replaceChildren(...decades.map(d=>tri(d+"s",s.decades,d,done)));
+  $(p+"Cats").replaceChildren(...MAIN.map(c=>tri(c==="short"?"Short films":cap(c),s.cats,c,done)));
+  /* common genres first, then my marks and the most frequent tags; the rest sit in the menu */
+  const counts={};all.forEach(f=>tagsOf(f).forEach(t=>counts[t]=(counts[t]||0)+1));
+  if(counts.music){counts.musical=(counts.musical||0)+counts.music}
+  const skip=new Set([...MAIN,"short film","music","to watch"]);
+  const often=(a,b)=>(b==="great"||b==="interesting")-(a==="great"||a==="interesting")||counts[b]-counts[a]||a.localeCompare(b);
+  const genres=POPULAR.filter(t=>counts[t]||s.tags[t]);
+  const rest=Object.keys(counts).filter(t=>!skip.has(t)&&!POPULAR.includes(t)).sort(often);
+  const shown=[...new Set([...genres,...rest.slice(0,12),...Object.keys(s.tags)])];
+  const more=rest.filter(t=>!shown.includes(t)).sort(), sel=el("select");sel.setAttribute("aria-label","More tags");
+  options(sel,"More tags…",more);sel.onchange=()=>{if(sel.value){s.tags[sel.value]=1;done()}};
+  $(p+"Tags").replaceChildren(...shown.map(t=>tri(cap(t),s.tags,t,done)),...(more.length?[sel]:[]));
+  const words=$(p+"q").value.toLowerCase().split(/\s+/).filter(Boolean);
   const hay=f=>[f.title,f.director,f.year,f.year?decade(f)+"s":"",f.hook,...tagsOf(f),...f.genres].join(" ").toLowerCase();
-  const found=all.filter(f=>{if(!passes(f))return false;const h=hay(f);return words.every(w=>h.includes(w))});
-  const key=new Map(found.map(f=>[f,[boosts(f),xf.score?points(f):quality(f),dice(f)]]));
-  const ranked=[...found].sort((a,b)=>{const x=key.get(a),y=key.get(b);return y[0]-x[0]||y[1]-x[1]||x[2]-y[2]});
-  $("xTotal").textContent=found.length+" films";
+  return all.filter(f=>{if(!passes(f,s))return false;const h=hay(f);return words.every(w=>h.includes(w))});
+}
+const total=(found,all)=>found.length+(found.length===all.length?"":" of "+all.length)+(found.length===1&&found.length===all.length?" film":" films");
+let gridPages,listPages,watchPages;
+function explore(fresh){
+  const all=accepted();
+  const shuffle=chip("Shuffle",false,()=>{seed=Math.random();explore()});shuffle.classList.add("iconed");shuffle.prepend(icon("shuffle"));
+  const watch={v:xf.watch};
+  const found=filtered("x",xf,all,()=>explore(true),
+    [tri("To watch",watch,"v",()=>{xf.watch=watch.v||0;xf.save();explore(true)}),...(xf.score?[]:[shuffle])]);
+  const key=new Map(found.map(f=>[f,[xf.score?points(f):quality(f),dice(f)]]));
+  const ranked=[...found].sort((a,b)=>{const x=key.get(a),y=key.get(b);return y[0]-x[0]||x[1]-y[1]});
+  $("xTotal").textContent=total(found,all);
   (gridPages||=pager($("grid"),tile))(xf.score?ranked.map(f=>({f})):mix(ranked,found,15).map(x=>({f:x.f})),fresh===true?0:$("grid").childElementCount);
   if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Keep some films on Find first.","mute"));
 }
-function watchList(){
-  const rows=wanted().sort((a,b)=>a.title.localeCompare(b.title));
-  $("watch").replaceChildren(...rows.map(f=>tile({f,plain:true})));
-  if(!rows.length)$("watch").append(el("p","Nothing yet. Swipe a card up on Find.","mute"));
+function watchList(fresh){
+  const all=wanted();
+  const found=filtered("w",wf,all,()=>watchList(true));
+  const rows=found.sort((a,b)=>(wf.score?points(b)-points(a):0)||a.title.localeCompare(b.title));
+  $("wTotal").textContent=all.length?total(found,all):"";
+  (watchPages||=pager($("watch"),tile))(rows.map(f=>({f,plain:true,scored:wf.score})),fresh===true?0:$("watch").childElementCount);
+  if(!rows.length)$("watch").append(el("p",all.length?"No films match.":"Nothing yet. Swipe a card up on Find.","mute"));
 }
 /* fill in director, keywords and synopsis for films that only have short tags */
 let enriching=false;const tried=new Set();
 async function enrich(){
   if(enriching||!useTmdb())return;enriching=true;
   let done=0;
-  for(const f of accepted().filter(f=>!f.hook||!f.vote||(local.get("omdbKey","")&&!f.meta&&f.imdb))){
+  for(const f of accepted().filter(f=>!f.hook||!f.vote||!f.runtime||(local.get("omdbKey","")&&!f.meta&&f.imdb))){
     try{
       let rec=films[idOf(f)];if(!rec)continue;
-      if(!rec.hook||!rec.vote){
+      if(!rec.hook||!rec.vote||!rec.runtime){
         if(tried.has(idOf(rec)))continue;tried.add(idOf(rec));
         const hit=rec.tmdb?{id:rec.tmdb}:await search(rec);if(!hit)continue;
         const d=await details(hit.id);rec=films[idOf(f)];if(!rec)continue;
-        Object.assign(rec,{tmdb:d.tmdb,imdb:d.imdb||"",vote:d.vote,poster:d.poster||rec.poster,hook:rec.hook||d.hook,director:rec.director||d.director,
+        Object.assign(rec,{runtime:d.runtime,tmdb:d.tmdb,imdb:d.imdb||"",vote:d.vote,poster:d.poster||rec.poster,hook:rec.hook||d.hook,director:rec.director||d.director,
           genres:[...new Set([...rec.genres,...d.genres.map(g=>ALIAS[g]||g)])],themes:[...new Set([...rec.themes,...d.themes])]});
       }
       const before=rec.meta;await addScores([rec]);
-      if(rec.meta!==before||tried.has(idOf(rec))){put(rec);if(++done%15===0&&!$("exploreView").hidden&&document.activeElement!==$("xq"))explore()}
+      if(rec.meta!==before||tried.has(idOf(rec))){put(rec);if(++done%15===0)refilter()}
     }catch{break}
   }
-  enriching=false;if(!$("exploreView").hidden&&document.activeElement!==$("xq"))explore();
+  enriching=false;refilter();
+}
+/* redraw whichever filtered page is open, unless its search box is being typed in */
+function refilter(){
+  if(!$("exploreView").hidden&&document.activeElement!==$("xq"))explore();
+  if(!$("watchView").hidden&&document.activeElement!==$("wq"))watchList();
 }
 $("xq").oninput=()=>exploreSoon();
-$("xTag").onchange=()=>{if($("xTag").value)xf.boost.add($("xTag").value);$("xTag").value="";remember();explore()};
-
+$("wq").oninput=()=>watchSoon();
 /* ---------- film page ---------- */
 let current=null, editing=false, quickView=false, person=null, sheetReturn=false, pushed=0, backTo=0, fromView="exploreView";const stack=[];
 function similarity(a,b){
@@ -943,7 +984,7 @@ async function filmography(p){
       .map(m=>card({title:m.title,year:yearOf(m),undated:!yearOf(m),tmdb:m.id,poster:posterUrl(m.poster_path),vote:weighted(m)}));
   }
   const got=await sample.json(`List ${p.role==="director"?"every feature film directed by":"up to 60 feature films starring"} ${p.name}, best regarded first. Only films you are sure of.
-Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
+Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence","runtime":0}.`);
   return(Array.isArray(got)?got:[]).filter(x=>x?.title&&+x.year).map(card);
 }
 function personPage(){
@@ -997,23 +1038,23 @@ async function fetchNew(f){
 }
 function similarList(f){
   if(!f)return;
-  const after=fn=>()=>{fn();remember();similarList(f)};
+  const after=fn=>()=>{fn();xf.save();similarList(f)};
   const can=useTmdb()||!!sample;
   $("simToggles").replaceChildren(
     ...(can?[chip("+ New films",xf.fresh,after(()=>xf.fresh=!xf.fresh))]:[]),
     chip("Explore filters",xf.inSimilar,after(()=>xf.inSimilar=!xf.inSimilar)));
-  const ok=x=>!xf.inSimilar||passes(x), lift=x=>xf.inSimilar?boosts(x):0;
+  const ok=x=>!xf.inSimilar||passes(x);
   const others=accepted().filter(x=>idOf(x)!==current&&ok(x));
   const close=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0)
-    .sort((a,b)=>lift(b.x)-lift(a.x)||(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
+    .sort((a,b)=>(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
   let mineTiles=(xf.score?close.map(x=>({f:x})):mix(close,others,7)), newTiles=[], note="";
   if(xf.fresh&&can){
     fetchNew(f);const e=newLike.get(idOf(f));
-    newTiles=e.list.filter(x=>idOf(x)!==current&&!known(x)&&ok(x)).sort((a,b)=>lift(b)-lift(a)).map(x=>({f:x,fresh:true}));
+    newTiles=e.list.filter(x=>idOf(x)!==current&&!known(x)&&ok(x)).map(x=>({f:x,fresh:true}));
     note=e.loading?"Looking for new films…":e.error?"Could not get new films: "+e.error:newTiles.length?"Blue border: not in your films yet.":"No new films match.";
   }
   let tiles=[];
-  if(xf.score)tiles=[...mineTiles,...newTiles].sort((a,b)=>lift(b.f)-lift(a.f)||points(b.f)-points(a.f));
+  if(xf.score)tiles=[...mineTiles,...newTiles].sort((a,b)=>points(b.f)-points(a.f));
   else for(let i=0;i<Math.max(mineTiles.length,newTiles.length);i++)tiles.push(...[mineTiles[i],newTiles[i]].filter(Boolean));
   $("simNote").textContent=note;
   $("similar").replaceChildren(...tiles.map(tile));
@@ -1113,7 +1154,7 @@ async function recentFromClaude(){
   const got=await sample.json(`From the films I kept, work out my favourite directors and actors (people with several of them, especially ones marked great or interesting). Then list up to 40 of their feature films released from ${year-YEARS} on. Only films you are sure exist.
 My films: ${JSON.stringify(accepted().slice(-150).map(f=>f.title+" ("+f.year+")"+(f.great?" [great]":"")+(f.interesting?" [interesting]":"")))}
 Do not include: ${JSON.stringify(Object.values(films).map(f=>f.title).slice(-600))}
-Reply with only JSON: {"directors":["name"],"actors":["name"],"films":[{"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence","why":"the favourite person in it"}]}`);
+Reply with only JSON: {"directors":["name"],"actors":["name"],"films":[{"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence","runtime":0,"why":"the favourite person in it"}]}`);
   const people=["director","actor"].flatMap(role=>strings(got?.[role+"s"]).map(name=>({id:0,name,role})));
   const list=(Array.isArray(got?.films)?got.films:[]).filter(x=>x?.title&&+x.year>=year-YEARS&&!findFilm(clean({...x,v:VERSION}))).map(x=>({...card(x),why:String(x.why||"")}));
   return{people,list};
@@ -1249,7 +1290,7 @@ function cachedRow(f){
   return c.node;
 }
 const soon=(fn,ms=150)=>{let t;return()=>{clearTimeout(t);t=setTimeout(fn,ms)}};
-const exploreSoon=soon(()=>explore(true),350); // wait for a pause between letters
+const exploreSoon=soon(()=>explore(true),350), watchSoon=soon(()=>watchList(true),350); // wait for a pause between letters
 function row(f){
   const d=el("div",null,"card film"),head=el("div",null,"head"),text=el("div"),thumb=el("div",null,"thumbWrap");
   let img=poster(f,"thumb");if(img.tagName==="IMG")img.loading="lazy";
@@ -1306,7 +1347,7 @@ function show(view){
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
   $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";$("bFilter").hidden=view!=="swipeView"&&view!=="exploreView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
-  if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="recsView")recsPage();if(view==="watchView")watchList();
+  if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="recsView")recsPage();if(view==="watchView"){watchList();enrich()}
   if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();if(view==="personView")personPage();
   scrollTo(0,0);bar.classList.remove("away");lastY=0;
 }
@@ -1354,7 +1395,7 @@ $("bPaste").onclick=async()=>{
   }else{
     try{
       const got=await sample.json(`Identify these films: ${JSON.stringify(found)}
-Reply with only a JSON array, one item per film you are sure exists, leaving out the others. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
+Reply with only a JSON array, one item per film you are sure exists, leaving out the others. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence","runtime":0}.`);
       full=(Array.isArray(got)?got:[]).filter(x=>x?.title&&+x.year);
     }catch{failed=true}
   }
@@ -1386,7 +1427,7 @@ async function matches(title,year){
     return res.slice(0,8).map(m=>({title:m.title,year:yearOf(m),tmdb:m.id,poster:posterUrl(m.poster_path),genres:[],themes:[]}));
   }
   const got=await sample.json(`Which real feature films could "${title}" ${year||""} refer to? It may be misspelled, partial or in another language.
-Reply with only a JSON array of up to 5, best match first, only films you are sure exist, [] if none. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
+Reply with only a JSON array of up to 5, best match first, only films you are sure exist, [] if none. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence","runtime":0}.`);
   return(Array.isArray(got)?got:[]).filter(x=>x?.title&&+x.year).slice(0,5);
 }
 function addFilm(f,typed,seed){
