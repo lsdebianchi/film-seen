@@ -111,6 +111,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .corner .eye{width:40px;height:40px}
 #bSimilar{width:100%;margin-top:10px}.passRest{width:100%;margin-top:18px}
 .people{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.people button{padding:5px 11px;font-size:13px;border-radius:99px}.people .mute{margin-left:2px}
+#favs .chips{align-items:center}
 .tile .quickAdd{position:absolute;top:4px;right:4px;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1b7a47;border-color:#1b7a47;color:#fff}
 </style>
 </head>
@@ -126,6 +127,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <button data-v="swipeView" class="on">Find</button>
   <button data-v="seenView">List</button>
   <button data-v="exploreView">Explore</button>
+  <button data-v="recsView">New recommendations</button>
   <button data-v="watchView">To watch <span id="wanted"></span></button>
   <button data-v="moreView">Settings</button>
 </nav>
@@ -178,6 +180,14 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <p id="personNote" class="mute"></p>
   <div id="person" class="grid"></div>
   <div id="personMore"></div>
+</section>
+
+<section id="recsView" hidden>
+  <button id="bRecs" class="on" style="width:100%">Generate new recommendations</button>
+  <p id="recsNote" class="mute"></p>
+  <div id="favs"></div>
+  <div id="recs" class="grid"></div>
+  <div id="recsMore"></div>
 </section>
 
 <section id="seenView" hidden>
@@ -991,7 +1001,7 @@ function similarList(f){
 }
 $("bEye").onclick=()=>{const f=films[current];if(!f)return;f.watch=!f.watch;put(f);say(f.watch?"Added to To watch":"Removed from To watch");filmPage()};
 $("bSimilar").onclick=()=>addSimilar(films[current]||extra.get(current));
-const ROOTS=["swipeView","seenView","watchView","exploreView","moreView"];
+const ROOTS=["swipeView","recsView","seenView","watchView","exploreView","moreView"];
 /* remember where we are before going to a film or a person */
 function leave(){
   if(!$("filmView").hidden)stack.push({id:current,quick:quickView,y:scrollY});
@@ -1020,6 +1030,114 @@ function goBack(){
 }
 $("bBack").onclick=$("bBack2").onclick=()=>{if(pushed)window.history.back();else goBack()};
 addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden||!$("personView").hidden)goBack()});
+
+/* ---------- new recommendations: recent films by my favourite directors and actors ---------- */
+const YEARS=5;
+const affinity=f=>1+(f.great?2:0)+(f.interesting?1:0);
+/* a favourite has at least two kept films worth 3 points or more (kept 1, great +2, interesting +1).
+   With fewer than three such directors, directors of great films fill in. */
+function favourites(films_,creditsOf){
+  const tally={director:new Map(),actor:new Map()};
+  for(const f of films_){
+    const c=creditsOf(f);if(!c)continue;
+    for(const [role,people] of [["director",c.d],["actor",c.c]])for(const [id,name] of people){
+      const p=tally[role].get(id)||{id,name,role,films:0,score:0,great:false};
+      p.films++;p.score+=affinity(f);p.great=p.great||f.great;tally[role].set(id,p);
+    }
+  }
+  const pick=(role,max)=>{
+    const all=[...tally[role].values()].sort((a,b)=>b.score-a.score||b.films-a.films||a.name.localeCompare(b.name));
+    const top=all.filter(p=>p.films>=2&&p.score>=3);
+    if(role==="director"&&top.length<3)top.push(...all.filter(p=>p.great&&!top.includes(p)).slice(0,3-top.length));
+    return top.slice(0,max);
+  };
+  return[...pick("director",8),...pick("actor",10)];
+}
+let making=false, progress="";
+const storedRecs=()=>{const r=local.get("recs",null);return r&&{...r,list:r.list.map(x=>({...card(x),why:x.why}))}};
+async function inGroups(list,n,fn){for(let i=0;i<list.length;i+=n)await Promise.allSettled(list.slice(i,i+n).map(fn))}
+async function recentFromTmdb(){
+  const kept=accepted().filter(f=>!textOnly(f)), cache=local.get("credits",{});let done=0;
+  await inGroups(kept,8,async f=>{
+    let id=f.tmdb;
+    if(!id){const hit=await search(f);if(!hit)return;id=f.tmdb=hit.id;put(f)}
+    if(!cache[id]){
+      const c=await tmdb(`/movie/${id}/credits`);
+      cache[id]={d:c.crew.filter(p=>p.job==="Director").map(p=>[p.id,p.name]),c:c.cast.slice(0,5).map(p=>[p.id,p.name])};
+    }
+    progress=`Reading your films… ${++done} of ${kept.length}`;paintRecs();
+  });
+  local.set("credits",cache);
+  if(kept.length&&!done)throw new Error("TMDB didn't answer");
+  const people=favourites(kept,f=>cache[f.tmdb]);
+  const now=new Date(), today=now.toISOString().slice(0,10), since=(now.getFullYear()-YEARS)+today.slice(4);
+  const found=new Map();let answered=0;
+  progress="Looking up their recent films…";paintRecs();
+  await inGroups(people,6,async p=>{
+    const c=await tmdb(`/person/${p.id}/movie_credits`);answered++;
+    const theirs=p.role==="director"?c.crew.filter(m=>m.job==="Director")
+      :c.cast.filter(m=>!(m.order>7)&&!/\b(self|himself|herself)\b/i.test(m.character||""));
+    for(const m of new Map(theirs.map(m=>[m.id,m])).values()){
+      if(!(m.release_date>=since&&m.release_date<=today)||m.vote_count<10||m.genre_ids?.some(g=>g===99||g===10770))continue;
+      const x=found.get(m.id)||{m,pull:0,why:[]};x.pull+=p.score;x.why.push(p.name);found.set(m.id,x);
+    }
+  });
+  if(people.length&&!answered)throw new Error("TMDB didn't answer");
+  const list=[...found.values()].map(x=>({title:x.m.title,year:yearOf(x.m),tmdb:x.m.id,poster:posterUrl(x.m.poster_path),vote:weighted(x.m),why:x.why.slice(0,2).join(", "),pull:x.pull}))
+    .filter(f=>!findFilm(clean({...f,v:VERSION})))
+    .sort((a,b)=>b.pull-a.pull||b.vote-a.vote).slice(0,60);
+  return{people,list};
+}
+async function recentFromClaude(){
+  const year=new Date().getFullYear();
+  const got=await sample.json(`From the films I kept, work out my favourite directors and actors (people with several of them, especially ones marked great or interesting). Then list up to 40 of their feature films released from ${year-YEARS} on. Only films you are sure exist.
+My films: ${JSON.stringify(accepted().slice(-150).map(f=>f.title+" ("+f.year+")"+(f.great?" [great]":"")+(f.interesting?" [interesting]":"")))}
+Do not include: ${JSON.stringify(Object.values(films).map(f=>f.title).slice(-600))}
+Reply with only JSON: {"directors":["name"],"actors":["name"],"films":[{"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence","why":"the favourite person in it"}]}`);
+  const people=["director","actor"].flatMap(role=>strings(got?.[role+"s"]).map(name=>({id:0,name,role})));
+  const list=(Array.isArray(got?.films)?got.films:[]).filter(x=>x?.title&&+x.year>=year-YEARS&&!findFilm(clean({...x,v:VERSION}))).map(x=>({...card(x),why:String(x.why||"")}));
+  return{people,list};
+}
+async function makeRecs(){
+  if(making||!ready)return;
+  if(!sample&&!useTmdb()){say(hosted()?"Recommendations can't be made here.":"Add a TMDB key in Settings first.");return}
+  if(!accepted().length){say("Keep some films first.");return}
+  making=true;progress="Looking at your films…";paintRecs();
+  try{
+    const r=await(useTmdb()?recentFromTmdb():recentFromClaude());
+    local.set("recs",{...r,at:Date.now()});bulk=null;say(r.list.length+" recommendations");
+  }catch(e){say("Could not make recommendations: "+(e.message||e.code))}
+  making=false;paintRecs();
+}
+function paintRecs(){
+  if($("recsView").hidden)return;
+  const r=storedRecs();
+  $("bRecs").disabled=making;
+  const list=r?r.list.filter(f=>!findFilm(f)):[];
+  $("recsNote").textContent=making?progress:!r?"Finds films from the last "+YEARS+" years by the directors and actors you keep coming back to."
+    :!r.people.length?"No favourites yet: keep at least two films by the same person, or mark a film great."
+    :list.length?list.length+" films, made "+new Date(r.at).toLocaleDateString():"Nothing left to check. Generate again later.";
+  const names=role=>(r?.people||[]).filter(p=>p.role===role);
+  $("favs").replaceChildren(...["director","actor"].filter(role=>names(role).length).map(role=>{
+    const row=el("div",null,"chips");row.append(el("span",role==="director"?"Directors":"Actors","mute"),...names(role).map(p=>chip(p.name,false,()=>openPerson(p))));return row;
+  }));
+  $("recs").replaceChildren(...list.map(f=>{
+    const t=tile({f,fresh:true,quick:true});
+    t.querySelector(".open span:last-child").textContent=[f.title,f.year,f.why].filter(Boolean).join(" · ");
+    const add=el("button",null,"quickAdd");add.append(icon("plus"));add.setAttribute("aria-label","Keep "+f.title);
+    add.onclick=async()=>{
+      add.disabled=true;let full=f;
+      if(useTmdb()){try{full=card(await details(f.tmdb))}catch{say("Could not load that film. Try again.");add.disabled=false;return}}
+      if(!findFilm(full))say("Kept "+adopt({...full,title:f.title,year:f.year}).title);
+      const y=scrollY;paintRecs();scrollTo(0,y);
+    };
+    t.append(add);return t;
+  }));
+  const more=r?passRest(list,"recs",()=>{const y=scrollY;paintRecs();scrollTo(0,y)}):null;
+  $("recsMore").replaceChildren(...(more?[more]:[]));
+}
+function recsPage(){paintRecs()}
+$("bRecs").onclick=makeRecs;
 
 /* ---------- list ---------- */
 const FILTERS={"great":f=>f.status!=="no"&&f.great,"interesting":f=>f.status!=="no"&&f.interesting,"to watch":f=>f.status==="yes"&&f.watch,"manual picks":f=>f.status!=="no"&&f.seed,"pass":f=>f.status==="dunno","never":f=>f.status==="no"};
@@ -1159,12 +1277,12 @@ function menu(open){
   if(open)$("wanted").textContent="("+wanted().length+")";
   $("menu").hidden=$("shade").hidden=!open;if(open)$("addSheet").hidden=true;
 }
-const TITLES={swipeView:"Find",seenView:"List",watchView:"To watch",exploreView:"Explore",moreView:"Settings"};
+const TITLES={swipeView:"Find",recsView:"New recommendations",seenView:"List",watchView:"To watch",exploreView:"Explore",moreView:"Settings"};
 function show(view){
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
   $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";$("bFilter").hidden=view!=="swipeView"&&view!=="exploreView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
-  if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="watchView")watchList();
+  if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="recsView")recsPage();if(view==="watchView")watchList();
   if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();if(view==="personView")personPage();
   scrollTo(0,0);bar.classList.remove("away");lastY=0;
 }
