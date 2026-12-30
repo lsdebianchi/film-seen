@@ -109,7 +109,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .hero.small img,.hero.small .blank{width:40%}
 .corner{position:absolute;top:0;right:0;display:flex;flex-direction:column;gap:8px}
 .corner .eye{width:40px;height:40px}
-#bSimilar{width:100%;margin-top:10px}
+#bSimilar{width:100%;margin-top:10px}.passRest{width:100%;margin-top:18px}
 .people{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.people button{padding:5px 11px;font-size:13px;border-radius:99px}.people .mute{margin-left:2px}
 .tile .quickAdd{position:absolute;top:4px;right:4px;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1b7a47;border-color:#1b7a47;color:#fff}
 </style>
@@ -177,6 +177,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <button id="bBack2" class="iconed" data-icon="back">Back</button>
   <p id="personNote" class="mute"></p>
   <div id="person" class="grid"></div>
+  <div id="personMore"></div>
 </section>
 
 <section id="seenView" hidden>
@@ -852,6 +853,28 @@ function decide(f){
   }
   return[verdict,marks];
 }
+/* after looking through a list: pass on everything in it that is not in my films */
+let bulk=null;
+function passRest(list,key,repaint){
+  const rest=list.filter(f=>f.year&&!findFilm(clean({...f,v:VERSION})));
+  const undo=!rest.length&&bulk?.key===key;
+  if(!rest.length&&!undo)return null;
+  const n=undo?bulk.films.length:rest.length, many=n===1?" film":" films";
+  const b=el("button",undo?"Undo: passed on "+n+many:list.length>n?"Pass on the other "+n+many:"Pass on all "+n+many,"passRest");
+  b.onclick=()=>{
+    if(undo){
+      // leave alone anything changed since
+      bulk.films.filter(f=>films[idOf(f)]===f&&f.status==="dunno"&&!f.great&&!f.interesting&&!f.seed).forEach(drop);
+      bulk=null;say("Undone.");
+    }else{
+      const done=[];
+      for(const f of rest){const rec=clean({...f,v:VERSION,status:"dunno"});if(films[idOf(rec)])continue;put(rec);done.push(rec)}
+      bulk={key,films:done};queue=queue.filter(x=>!known(x));say("Passed on "+done.length+(done.length===1?" film":" films"));
+    }
+    repaint();
+  };
+  return b;
+}
 /* ---------- director and cast ---------- */
 const credits=new Map();
 const namesOf=f=>f.director.split(", ").filter(Boolean).map(name=>({name,id:0,role:"director"}));
@@ -902,6 +925,8 @@ function personPage(){
   paintPerson(p,e);
 }
 function paintPerson(p,e){
+  const more=e.loading?null:passRest(e.list,personKey(p),()=>{const y=scrollY;paintPerson(p,e);scrollTo(0,y)});
+  $("personMore").replaceChildren(...(more?[more]:[]));
   const what=p.role==="director"?"Directed by ":"With ";
   $("personNote").textContent=e.loading?"Loading films…":e.error?"Could not load: "+e.error:!e.list.length?"No films found.":what+p.name+". Blue border: not in your films; + keeps it.";
   $("person").replaceChildren(...e.list.map(f=>{
@@ -1191,7 +1216,9 @@ Reply with only a JSON array, one item per film you are sure exists, leaving out
 let searching=0;
 const last={list:[],typed:""};
 function renderFound(){
-  if(last.list.length)$("found").replaceChildren(el("p","Tap a film to look at it, or the funnel to keep it and filter by it:","mute"),...last.list.map(f=>result(f,last.typed)));
+  if(!last.list.length)return;
+  const more=passRest(last.list,"search:"+last.typed,()=>{const y=$("addSheet").scrollTop;renderFound();$("addSheet").scrollTop=y});
+  $("found").replaceChildren(el("p","Tap a film to look at it, or the funnel to keep it and filter by it:","mute"),...last.list.map(f=>result(f,last.typed)),...(more?[more]:[]));
 }
 function resetAdd(){last.list=[];searching++;clearTimeout(typing);$("aTitle").value=$("aYear").value="";$("found").replaceChildren();$("bAdd").disabled=false}
 const note=text=>$("found").replaceChildren(el("p",text,"mute"));
