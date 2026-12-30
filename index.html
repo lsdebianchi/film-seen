@@ -35,9 +35,10 @@ nav{position:fixed;top:0;bottom:0;left:0;width:min(78vw,300px);z-index:11;displa
 nav strong{padding:0 12px 12px;font-size:22px}
 nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;font-weight:600}
 .sheet{position:fixed;left:0;right:0;top:6vh;max-height:86vh;max-height:86dvh;overflow-y:auto;max-width:440px;margin:0 auto;z-index:11;width:calc(100% - 28px)}
-#found button{display:flex;gap:10px;align-items:center;width:100%;margin-top:8px;padding:8px;text-align:left}
+.pick{display:flex;gap:6px;margin-top:8px}.pick .main{flex:1;min-width:0;display:flex;gap:10px;align-items:center;padding:8px;text-align:left}
+.pick .toFilter{flex:none;width:52px;padding:0;display:flex;align-items:center;justify-content:center}
 #found img,#found .blank{flex:none;width:44px;height:66px;object-fit:cover;border-radius:6px;background:var(--line);font-size:8px}
-#found button span{display:block;min-width:0}
+#found .main span{display:block;min-width:0}#bSuggest{width:100%;margin-top:8px}
 #msg{position:fixed;left:14px;right:14px;bottom:14px;max-width:452px;margin:0 auto;padding:10px 14px;border-radius:12px;background:var(--ink);color:var(--bg);text-align:center;z-index:12;pointer-events:none}
 #msg:empty{display:none}
 
@@ -81,7 +82,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .eye .ic{width:18px;height:18px}
 .tile .eye{position:absolute;top:4px;right:4px;width:26px;height:26px;pointer-events:none}.tile .eye .ic{width:16px;height:16px}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
-.swipeRow{position:relative;margin-bottom:8px;border-radius:20px;overflow:hidden}
+.swipeRow{position:relative;margin-bottom:8px;border-radius:20px;overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 88px}
 .film{position:relative;padding:10px;box-shadow:none;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .2s}
 .film.drag{transition:none}
 .quick{position:absolute;top:0;bottom:0;display:flex;visibility:hidden}
@@ -105,7 +106,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 </style>
 </head>
 <body>
-<header><button id="bMenu" aria-label="Menu" class="iconed" data-icon="menu"></button><h1 id="title">Find</h1><div class="tools"><button id="bFilter" class="iconed" data-icon="search" aria-label="Suggestion filter"></button><button id="bAddTop" class="addOpen">+ Add film</button></div></header>
+<header><button id="bMenu" aria-label="Menu" class="iconed" data-icon="menu"></button><h1 id="title">Find</h1><div class="tools"><button id="bFilter" class="iconed" data-icon="funnel" aria-label="Suggestion filter"></button><button id="bAddTop" class="addOpen">+ Add film</button></div></header>
 <div id="filterPop" class="card pop" hidden>
   <strong>Suggestion filter</strong><p id="filterInfo" class="mute"></p>
   <button id="fUse">Use the filter</button><button id="fSkip">Don't use it</button><button id="fClear">Clear the filter</button>
@@ -124,6 +125,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <input id="aTitle" placeholder="Title"><div class="row"><input id="aYear" inputmode="numeric" placeholder="Year (optional)"></div>
   <div class="row"><button id="bAdd" class="on" style="flex:1">Search</button><button id="bCancel">Close</button></div>
   <div id="found"></div>
+  <button id="bSuggest" class="iconed" hidden></button>
 </div>
 <div id="msg" role="status"></div>
 
@@ -335,7 +337,7 @@ function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.te
 const strings=a=>Array.isArray(a)?a.map(String):[];
 
 const ICONS={menu:"M4 7h16M4 12h16M4 17h16",undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",back:"M15 5l-7 7 7 7",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",plus:"M12 5v14M5 12h14",expand:"M12 11v6M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",close:"M6 15l6-6 6 6",
-  search:"M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5",
+  funnel:"M3 5h18l-7 8v6l-4-2v-4z",
   star:"M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z",bang:"M12 4v10M12 19.5h.01",eye:"M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"};
 function icon(name,cls){const n="http://www.w3.org/2000/svg",g=document.createElementNS(n,"svg"),d=document.createElementNS(n,"path");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic"+(cls?" "+cls:""));g.setAttribute("aria-hidden","true");d.setAttribute("d",ICONS[name]);g.append(d);return g}
 document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
@@ -443,7 +445,7 @@ async function recsFor(f,page=1){
 /* kept films (or only the filter's films) decide the candidates; the score decides the order */
 async function fromTmdb(){
   const only=filtering()?seedFilms():null;
-  const seeds=(only||accepted()).map(f=>({f,r:Math.random()**(1/weight(f))})).sort((a,b)=>b.r-a.r).slice(0,15).map(x=>x.f);
+  const seeds=(only||accepted()).filter(f=>f.year).map(f=>({f,r:Math.random()**(1/weight(f))})).sort((a,b)=>b.r-a.r).slice(0,15).map(x=>x.f);
   const calls=seeds.flatMap(f=>(only?[1,2]:[1]).map(page=>({f,page})));
   const lists=await Promise.allSettled(calls.map(c=>recsFor(c.f,c.page))), taste=new Map();
   lists.forEach((l,n)=>l.value?.forEach((m,i)=>{const s=taste.get(m.id)||{m,v:0};s.v+=weight(calls[n].f)*(1-i/40)/calls[n].page;taste.set(m.id,s)}));
@@ -619,7 +621,7 @@ const baseTags=f=>[...new Set([...f.genres,...f.themes,...f.mine].map(t=>ALIAS[t
 const tagsOf=f=>[...(f.great?["great"]:[]),...(f.interesting?["interesting"]:[]),...(f.watch?["to watch"]:[]),...baseTags(f)];
 function markIcons(f,cls){
   const box=el("div",null,cls);
-  if(f.great)box.append(icon("star","star"));if(f.interesting)box.append(icon("bang"));if(f.seed)box.append(icon("search"));
+  if(f.great)box.append(icon("star","star"));if(f.interesting)box.append(icon("bang"));if(f.seed)box.append(icon("funnel"));
   return box;
 }
 function watchBadge(){const e=el("span",null,"eye on");e.setAttribute("role","img");e.setAttribute("aria-label","To watch");e.append(icon("eye"));return e}
@@ -690,7 +692,7 @@ async function enrich(){
   }
   enriching=false;if(!$("exploreView").hidden&&document.activeElement!==$("xq"))explore();
 }
-$("xq").oninput=explore;
+$("xq").oninput=()=>exploreSoon();
 $("xTag").onchange=()=>{if($("xTag").value)boosted.add($("xTag").value);$("xTag").value="";explore()};
 $("xShuffle").onclick=()=>{seed=Math.random();explore()};
 
@@ -761,15 +763,15 @@ function list(){
   options($("fState"),"All kept",Object.keys(FILTERS));
   options($("fTag"),"Any tag",[...new Set(Object.values(films).flatMap(baseTags))].sort());
   const q=$("q").value.toLowerCase(),match=FILTERS[$("fState").value]||(f=>f.status==="yes"),t=$("fTag").value;
-  openRow=null;
+  openRow?.();openRow=null;
   const rows=Object.values(films).filter(f=>match(f)&&(!t||baseTags(f).includes(t))&&(!q||[f.title,f.director,f.year,...baseTags(f)].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>a.title.localeCompare(b.title));
   $("total").textContent=rows.length+" films";
-  $("list").replaceChildren(...rows.map(row));
+  $("list").replaceChildren(...rows.map(cachedRow));
   if(!rows.length)$("list").append(el("p","No films match.","mute"));
 }
 /* a long swipe on a row: left changes the verdict, right sets the marks */
-const MARKS=[["great","star","Great"],["interesting","bang","Interesting"],["watch","eye","To watch"],["seed","search","In filter"]];
+const MARKS=[["great","star","Great"],["interesting","bang","Interesting"],["watch","eye","To watch"],["seed","funnel","In filter"]];
 /* a title typed by hand that never matched a film: nothing to remember, so Pass or Never deletes it */
 const textOnly=f=>!f.year||(!f.tmdb&&!f.director&&!f.hook&&!f.genres.length&&!f.themes.length);
 const verdictText=(f,status)=>f.title+": "+(films[idOf(f)]?STATE[status].toLowerCase():"deleted");
@@ -837,23 +839,34 @@ function signals(f,changed){
   }
   return box;
 }
+const rowCache=new WeakMap();
+const rowSig=f=>[f.title,f.year,f.director,f.poster,f.status,f.watch,f.great,f.interesting,f.seed].join("|");
+function cachedRow(f){
+  let c=rowCache.get(f);
+  if(!c||c.sig!==rowSig(f)){c={sig:rowSig(f),node:row(f)};rowCache.set(f,c)}
+  return c.node;
+}
+const soon=fn=>{let t;return()=>{clearTimeout(t);t=setTimeout(fn,150)}};
+const exploreSoon=soon(explore);
 function row(f){
   const d=el("div",null,"card film"),head=el("div",null,"head"),text=el("div"),thumb=el("div",null,"thumbWrap");
   let img=poster(f,"thumb");if(img.tagName==="IMG")img.loading="lazy";
-  findPoster(f,()=>{const n=poster(f,"thumb");img.replaceWith(n);img=n});
   const paint=()=>{
     thumb.replaceChildren(img,...(f.watch?[watchBadge()]:[]));
     text.replaceChildren(el("strong",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),markIcons(f,"flags"));
   };
   paint();head.append(thumb,text);d.append(head);
-  const wrap=swipeable(d,verdicts(f),signals(f,paint));d.onclick=()=>{if(!wrap.used())openFilm(idOf(f))};return wrap;
+  const wrap=swipeable(d,verdicts(f),signals(f,paint));d.onclick=()=>{if(!wrap.used())openFilm(idOf(f))};
+  wrap.load=()=>findPoster(f,()=>{const n=poster(f,"thumb");img.replaceWith(n);img=n});
+  if(watcher)watcher.observe(wrap);
+  return wrap;
 }
-$("q").oninput=$("fState").onchange=$("fTag").onchange=list;
+$("q").oninput=soon(list);$("fState").onchange=$("fTag").onchange=list;
 
 /* ---------- navigation ---------- */
 function paintFilter(){
   const n=seedFilms().length,on=filtering(),b=$("bFilter");
-  b.classList.toggle("on",on);b.replaceChildren(icon("search"),...(on?[String(n)]:[]));
+  b.classList.toggle("on",on);b.replaceChildren(icon("funnel"),...(on?[String(n)]:[]));
   b.setAttribute("aria-label","Suggestion filter"+(on?", on":", off"));
   $("filterInfo").textContent=n?(on?"On. Find suggests from ":"Off. It holds ")+n+(n===1?" film.":" films."):"Empty. In List, swipe a film right and tap In filter.";
   $("fUse").className=on?"on":"";$("fSkip").className=on?"":"on";$("fUse").disabled=$("fClear").disabled=!n;
@@ -882,8 +895,9 @@ function show(view){
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;show(b.dataset.v)});
 $("bMenu").onclick=()=>menu(true);
-document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{resetAdd();$("addSheet").hidden=$("shade").hidden=false;$("aTitle").focus()});
-$("shade").onclick=$("bCancel").onclick=()=>{menu(false);$("addSheet").hidden=true};
+document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{resetAdd();paintSuggest();$("addSheet").hidden=$("shade").hidden=false;$("aTitle").focus()});
+$("shade").onclick=$("bCancel").onclick=()=>{menu(false);$("addSheet").hidden=true;if(!$("swipeView").hidden){syncFilter();redraw()}};
+$("bSuggest").onclick=()=>{local.set("filterOn",true);$("addSheet").hidden=true;show("swipeView")};
 
 /* ---------- settings ---------- */
 function buildPrompt(){
@@ -932,7 +946,7 @@ Reply with only a JSON array, one item per film you are sure exists, leaving out
 let searching=0;
 function resetAdd(){searching++;$("aTitle").value=$("aYear").value="";$("found").replaceChildren();$("bAdd").disabled=false}
 const note=text=>$("found").replaceChildren(el("p",text,"mute"));
-const findFilm=f=>Object.values(films).find(x=>(f.tmdb&&x.tmdb===f.tmdb)||(norm(x.title)===norm(f.title)&&x.year&&Math.abs(x.year-f.year)<=1));
+const findFilm=f=>Object.values(films).find(x=>!textOnly(x)&&((f.tmdb&&x.tmdb===f.tmdb)||(norm(x.title)===norm(f.title)&&x.year&&Math.abs(x.year-f.year)<=1)));
 async function matches(title,year){
   if(useTmdb()){
     let res=(await tmdb("/search/movie",{query:title,...(year&&{year})})).results;
@@ -943,30 +957,38 @@ async function matches(title,year){
 Reply with only a JSON array of up to 5, best match first, only films you are sure exist, [] if none. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
   return(Array.isArray(got)?got:[]).filter(x=>x?.title&&+x.year).slice(0,5);
 }
-function addFilm(f,typed){
+function addFilm(f,typed,seed){
   const c=clean({...f,v:VERSION,status:"yes"}),old=findFilm(c);
   const rec=old?{...old,status:"yes"}:c;
   // replaces an earlier entry that was saved as just a title
-  Object.values(films).filter(x=>textOnly(x)&&[norm(c.title),norm(typed)].includes(norm(x.title))).forEach(x=>{
+  Object.values(films).filter(x=>textOnly(x)&&((c.tmdb&&x.tmdb===c.tmdb)||[norm(c.title),norm(typed)].includes(norm(x.title)))).forEach(x=>{
     for(const k of ["watch","great","interesting"])rec[k]=rec[k]||x[k];
     rec.mine=[...new Set([...rec.mine,...x.mine])];drop(x);
   });
-  put(rec);
+  if(seed)rec.seed=true;
+  put(rec);paintFilter();
   queue=queue.filter(x=>!known(x));redraw();if(!$("seenView").hidden)list();
-  say("Added "+rec.title+" ("+rec.year+")");
+  say("Added "+rec.title+" ("+rec.year+")"+(seed?", in the filter":""));
 }
 function result(f,typed){
-  const b=el("button"),text=el("span"),have=findFilm(clean({...f,v:VERSION}));
+  const box=el("div",null,"pick"),main=el("button",null,"main"),text=el("span"),side=el("button",null,"toFilter"),have=findFilm(clean({...f,v:VERSION}));
   text.append(el("strong",f.title),el("span",[f.year||"Year unknown",f.director,have&&"in your films: "+STATE[have.status]].filter(Boolean).join(" · "),"mute"));
-  b.append(poster(clean({...f,v:VERSION})),text);
-  b.onclick=async()=>{
-    const run=searching;b.disabled=true;
+  main.append(poster(clean({...f,v:VERSION})),text);
+  side.append(icon("funnel"));side.setAttribute("aria-label","Keep and put in the suggestion filter: "+f.title);
+  const pick=async seed=>{
+    const run=searching;main.disabled=side.disabled=true;
     let full=f;
-    if(useTmdb()){try{full=await details(f.tmdb)}catch{say("Could not load that film. Try again.");b.disabled=false;return}}
+    if(useTmdb()){try{full=await details(f.tmdb)}catch{say("Could not load that film. Try again.");main.disabled=side.disabled=false;return}}
     if(run!==searching)return;
-    addFilm(full,typed);resetAdd();
+    addFilm(full,typed,seed);resetAdd();paintSuggest();$("aTitle").focus();
   };
-  return b;
+  main.onclick=()=>pick(false);side.onclick=()=>pick(true);
+  box.append(main,side);return box;
+}
+/* shortcut from the add sheet to suggestions from the filter */
+function paintSuggest(){
+  const n=seedFilms().length,b=$("bSuggest");
+  b.hidden=!n;b.replaceChildren(icon("funnel"),"Suggest from the filter ("+n+")");
 }
 async function lookUp(){
   const title=$("aTitle").value.trim(),year=+$("aYear").value||0;
@@ -975,7 +997,7 @@ async function lookUp(){
   const run=++searching;$("bAdd").disabled=true;note("Searching…");
   try{
     const list=await matches(title,year);if(run!==searching)return;
-    if(list.length)$("found").replaceChildren(el("p","Tap the right one to keep it:","mute"),...list.map(f=>result(f,title)));
+    if(list.length)$("found").replaceChildren(el("p","Tap a film to keep it, or the funnel to also filter by it:","mute"),...list.map(f=>result(f,title)));
     else note("No film found. Check the spelling or remove the year.");
   }catch(e){if(run===searching)note("Search failed: "+(e.message||e.code)+". Nothing was added.")}
   if(run===searching)$("bAdd").disabled=false;
