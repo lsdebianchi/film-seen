@@ -80,10 +80,14 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .swipeRow{position:relative;margin-bottom:8px;border-radius:20px;overflow:hidden}
 .film{position:relative;padding:10px;box-shadow:none;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .2s}
 .film.drag{transition:none}
-.quick{position:absolute;top:0;bottom:0;right:0;width:160px;display:flex;visibility:hidden}
-.swipeRow.active .quick{visibility:visible}
-.quick button{flex:1;border:0;border-radius:0;color:#fff;font-weight:700;font-size:14px}
-.quick .qDunno{background:#a56a12}.quick .qNo{background:#b53826}
+.quick{position:absolute;top:0;bottom:0;display:flex;visibility:hidden}
+.quick.verdicts{right:0;width:160px}.quick.signals{left:0;width:192px}
+.quick.shown{visibility:visible}
+.quick button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;border:0;border-radius:0;color:#fff;font-weight:700;font-size:14px}
+.signals button{font-size:10px;background:#6f685c}
+.signals .great.on{background:#a56a12}.signals .great.on .ic{fill:currentColor}
+.signals .interesting.on{background:#1f6aa5}.signals .watch.on{background:#2a7fc1}
+.quick .qYes{background:#1b7a47}.quick .qDunno{background:#a56a12}.quick .qNo{background:#b53826}
 .head{display:flex;gap:10px;align-items:center}
 .thumbWrap{position:relative;flex:none;width:44px;height:66px}
 .thumb{width:44px;height:66px;border-radius:6px;background:var(--line);object-fit:cover;font-size:8px}
@@ -121,7 +125,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
     <button id="bGreat" class="mark great iconed" data-icon="star" aria-label="Great"></button>
     <button id="bInteresting" class="mark interesting iconed" data-icon="bang" aria-label="Interesting"></button>
   </div>
-  <div class="legend">→ keep · ↑ to watch · ← dunno · ↓ reject</div>
+  <div class="legend">→ keep · ↑ to watch · ← pass · ↓ never</div>
   <button id="bMore" class="quiet">Get more suggestions</button>
 </section>
 
@@ -329,7 +333,7 @@ document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.ico
 function upgrade(f){
   if(f.v===VERSION)return f;
   const status={seen:["bad","meh"].includes(f.rating)?"no":"yes",want:"yes",unsure:"dunno",no:"dunno"}[f.status]||"yes";
-  return{...f,v:VERSION,status,watch:f.status==="want",great:status==="yes"&&f.rating==="fantastic",interesting:strings(f.extra).includes("interesting")};
+  return{...f,v:VERSION,status,watch:f.status==="want",great:status!=="no"&&f.rating==="fantastic",interesting:strings(f.extra).includes("interesting")};
 }
 function clean(raw){
   const f=upgrade(raw);
@@ -501,7 +505,7 @@ function draw(){
   const more=el("button",null,"round");more.append(icon(open?"close":"expand"));
   more.setAttribute("aria-label",open?"Hide details":"Show details");more.onclick=toggleCard;
   if(open){const tags=el("div",null,"tags");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));if(f.hook)sw.append(el("p",f.hook,"clamp hook"));sw.append(tags)}
-  sw.append(more,el("div","KEEP","stamp yes"),el("div","DUNNO","stamp dunno"),el("div","TO WATCH","stamp want"),el("div","REJECT","stamp no"));
+  sw.append(more,el("div","KEEP","stamp yes"),el("div","PASS","stamp dunno"),el("div","TO WATCH","stamp want"),el("div","NEVER","stamp no"));
   preload();
 }
 const FLY={yes:[1,0],dunno:[-1,0],want:[0,-1],no:[0,1]};
@@ -513,7 +517,7 @@ function answer(way){
   setTimeout(()=>{
     const f=queue.shift(), m=marksFor(f), kept=way==="yes"||way==="want";
     history.push({f,marks:m});
-    put(clean({...f,v:VERSION,status:kept?"yes":way,watch:way==="want",great:kept&&m.great,interesting:kept&&m.interesting}));
+    put(clean({...f,v:VERSION,status:kept?"yes":way,watch:way==="want",great:way!=="no"&&m.great,interesting:way!=="no"&&m.interesting}));
     leaving=false;$("bUndo").disabled=false;draw();topUp();
   },180);
 }
@@ -627,16 +631,16 @@ function similarity(a,b){
   if(n&&a.year&&Math.abs(a.year-b.year)<=5)n+=.5;
   return n;
 }
-const STATE={yes:"Accepted",dunno:"Dunno",no:"Rejected"};
+const STATE={yes:"Kept",dunno:"Passed",no:"Never"};
 function tagList(f){const t=el("div");[...f.genres,...f.themes,...f.mine].forEach(x=>t.append(el("span",x,"tag")));return t}
 function editor(f){
   const flags=el("div",null,"row");
-  if(f.status==="yes")for(const [key,name,label] of [["great","star","Great"],["interesting","bang","Interesting"],["watch","eye","To watch"]]){
-    const b=toggle(label,f[key],()=>{f[key]=!f[key];put(f)},filmPage);b.classList.add("iconed");b.prepend(icon(name));flags.append(b);
+  if(f.status!=="no")for(const [key,name,label] of MARKS){
+    const b=toggle(label,f[key],()=>setMark(f,key),filmPage);b.classList.add("iconed");b.prepend(icon(name));flags.append(b);
   }
   const state=el("div",null,"row nowrap");
-  for(const [s,label] of [["yes","Accept"],["dunno","Dunno"],["no","Reject"]]){
-    const b=toggle(label,f.status===s,()=>{f.status=s;if(s!=="yes")f.watch=f.great=f.interesting=false;put(f)},filmPage);b.style.flex=1;state.append(b);
+  for(const [s,label] of [["yes","Keep"],["dunno","Pass"],["no","Never"]]){
+    const b=toggle(label,f.status===s,()=>setState(f,s),filmPage);b.style.flex=1;state.append(b);
   }
   const mine=el("input");mine.placeholder="My tags, comma separated";mine.value=f.mine.join(", ");
   mine.onchange=()=>{f.mine=mine.value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);put(f)};
@@ -678,9 +682,9 @@ $("bBack").onclick=()=>{if(pushed)window.history.back();else goBack()};
 addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden)goBack()});
 
 /* ---------- list ---------- */
-const FILTERS={"great":f=>f.status==="yes"&&f.great,"interesting":f=>f.status==="yes"&&f.interesting,"to watch":f=>f.status==="yes"&&f.watch,"dunno":f=>f.status==="dunno","rejected":f=>f.status==="no"};
+const FILTERS={"great":f=>f.status!=="no"&&f.great,"interesting":f=>f.status!=="no"&&f.interesting,"to watch":f=>f.status==="yes"&&f.watch,"pass":f=>f.status==="dunno","never":f=>f.status==="no"};
 function list(){
-  options($("fState"),"All accepted",Object.keys(FILTERS));
+  options($("fState"),"All kept",Object.keys(FILTERS));
   options($("fTag"),"Any tag",[...new Set(Object.values(films).flatMap(baseTags))].sort());
   const q=$("q").value.toLowerCase(),match=FILTERS[$("fState").value]||(f=>f.status==="yes"),t=$("fTag").value;
   openRow=null;
@@ -690,52 +694,79 @@ function list(){
   $("list").replaceChildren(...rows.map(row));
   if(!rows.length)$("list").append(el("p","No films match.","mute"));
 }
-/* a long swipe to the left on a row opens Dunno and Reject */
-const QUICK=160;let openRow=null;
-function setState(f,status){f.status=status;if(status!=="yes")f.watch=f.great=f.interesting=false;put(f)}
-function swipeable(card,f){
-  const wrap=el("div",null,"swipeRow"),quick=el("div",null,"quick");
-  let start=null,x=0,dragging=false,swiped=false,isOpen=false,timer;
+/* a long swipe on a row: left changes the verdict, right sets the marks */
+const MARKS=[["great","star","Great"],["interesting","bang","Interesting"],["watch","eye","To watch"]];
+function setState(f,status){f.status=status;if(status!=="yes")f.watch=false;if(status==="no")f.great=f.interesting=false;put(f)}
+function setMark(f,key){f[key]=!f[key];if(key==="watch"&&f.watch)f.status="yes";put(f)} // to watch is always a kept film
+let openRow=null;
+function swipeable(card,left,right){
+  const wrap=el("div",null,"swipeRow"),width={"-1":left.childElementCount*80,1:right?right.childElementCount*64:0},panel={"-1":left,1:right};
+  let start=null,x=0,side=0,dragging=false,swiped=false,timer;
   const move=v=>{x=v;card.style.transform=v?`translateX(${v}px)`:""};
-  const settle=open=>{
-    isOpen=open;card.classList.remove("drag");move(open?-QUICK:0);clearTimeout(timer);
-    if(open){if(openRow&&openRow!==close)openRow();openRow=close}
-    else{if(openRow===close)openRow=null;timer=setTimeout(()=>{if(!isOpen)wrap.classList.remove("active")},200)}
+  const show=dir=>{left.classList.toggle("shown",dir<0);right?.classList.toggle("shown",dir>0)};
+  const settle=to=>{ // -1 verdicts, 1 marks, 0 closed
+    side=to;card.classList.remove("drag");move(to*width[to]||0);clearTimeout(timer);
+    if(to){show(to);if(openRow&&openRow!==close)openRow();openRow=close}
+    else{if(openRow===close)openRow=null;timer=setTimeout(()=>{if(!side)show(0)},200)}
   };
-  const close=()=>settle(false);
-  for(const [status,label,cls] of [["dunno","Dunno","qDunno"],["no","Reject","qNo"]]){
-    const b=el("button",label,cls);
-    b.onclick=()=>{openRow=null;setState(f,status);list();say(f.title+": "+STATE[status].toLowerCase())};
-    quick.append(b);
-  }
-  card.onpointerdown=e=>{if(!e.isPrimary||e.button)return;start={x:e.clientX,y:e.clientY,base:isOpen?-QUICK:0};dragging=swiped=false;if(openRow&&openRow!==close)openRow()};
+  const close=()=>settle(0);
+  card.onpointerdown=e=>{if(!e.isPrimary||e.button)return;start={x:e.clientX,y:e.clientY,base:side?side*width[side]:0};dragging=swiped=false;if(openRow&&openRow!==close)openRow()};
   card.onpointermove=e=>{
     if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;
     if(!dragging){
       if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(dy)*1.5)return;
-      dragging=swiped=true;card.setPointerCapture(e.pointerId);card.classList.add("drag");wrap.classList.add("active");clearTimeout(timer);
+      dragging=swiped=true;card.setPointerCapture(e.pointerId);card.classList.add("drag");clearTimeout(timer);
     }
-    move(Math.max(-card.offsetWidth,Math.min(0,start.base+dx)));
+    move(Math.max(-card.offsetWidth,Math.min(right?card.offsetWidth:0,start.base+dx)));show(Math.sign(x));
   };
   card.onpointerup=()=>{
-    if(dragging)settle(start.base?x<-QUICK*.6:-x>Math.max(120,card.offsetWidth*.4));
+    if(dragging){
+      const dir=Math.sign(x);
+      if(side)settle(dir===side&&Math.abs(x)>width[side]*.6?side:0); // open: a swipe back closes
+      else settle(dir&&panel[dir]&&Math.abs(x)>Math.max(120,card.offsetWidth*.4)?dir:0);
+    }
     start=null;dragging=false;
   };
-  card.onpointercancel=()=>{if(dragging)settle(!!start.base);start=null;dragging=false};
-  wrap.append(quick,card);
+  card.onpointercancel=()=>{if(dragging)settle(side);start=null;dragging=false};
+  wrap.append(left,...(right?[right]:[]),card);
   // true when this click only ends a swipe or closes the actions
-  wrap.used=()=>{if(swiped){swiped=false;return true}if(isOpen){close();return true}return false};
+  wrap.used=()=>{if(swiped){swiped=false;return true}if(side){close();return true}return false};
   return wrap;
+}
+function verdicts(f){
+  const box=el("div",null,"quick verdicts");
+  for(const [status,label,cls] of [["yes","Keep","qYes"],["dunno","Pass","qDunno"],["no","Never","qNo"]]){
+    if(status===f.status)continue;
+    const b=el("button",label,cls);
+    b.onclick=()=>{openRow=null;setState(f,status);list();say(f.title+": "+STATE[status].toLowerCase())};
+    box.append(b);
+  }
+  return box;
+}
+function signals(f,changed){
+  if(f.status==="no")return null;
+  const box=el("div",null,"quick signals");
+  for(const [key,name,label] of MARKS){
+    const b=el("button",null,key+(f[key]?" on":""));b.append(icon(name),label);b.setAttribute("aria-pressed",f[key]);
+    b.onclick=()=>{
+      const was=f.status;setMark(f,key);
+      if(f.status!==was){openRow=null;list();say(f.title+": kept, to watch");return} // it moved lists
+      b.classList.toggle("on",f[key]);b.setAttribute("aria-pressed",f[key]);changed();
+    };
+    box.append(b);
+  }
+  return box;
 }
 function row(f){
   const d=el("div",null,"card film"),head=el("div",null,"head"),text=el("div"),thumb=el("div",null,"thumbWrap");
   let img=poster(f,"thumb");if(img.tagName==="IMG")img.loading="lazy";
   findPoster(f,()=>{const n=poster(f,"thumb");img.replaceWith(n);img=n});
-  thumb.append(img);
-  if(f.watch)thumb.append(watchBadge());
-  text.append(el("strong",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),markIcons(f,"flags"));
-  head.append(thumb,text);d.append(head);
-  const wrap=swipeable(d,f);d.onclick=()=>{if(!wrap.used())openFilm(idOf(f))};return wrap;
+  const paint=()=>{
+    thumb.replaceChildren(img,...(f.watch?[watchBadge()]:[]));
+    text.replaceChildren(el("strong",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"),markIcons(f,"flags"));
+  };
+  paint();head.append(thumb,text);d.append(head);
+  const wrap=swipeable(d,verdicts(f),signals(f,paint));d.onclick=()=>{if(!wrap.used())openFilm(idOf(f))};return wrap;
 }
 $("q").oninput=$("fState").onchange=$("fTag").onchange=list;
 
