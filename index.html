@@ -159,7 +159,8 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <div id="xDecades" class="chips"></div>
   <div id="xCats" class="chips"></div>
   <div id="xTags" class="chips"></div>
-  <p id="xTotal" class="mute"></p>
+  <div class="sortRow"><span id="xTotal" class="mute"></span><select id="xSort" aria-label="Sort by">
+    <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option><option value="random">Random</option></select></div>
   <div id="grid" class="grid"></div>
 </section>
 
@@ -686,19 +687,18 @@ let seed=Math.random();
 /* filters of Explore and To watch. Each toggle is 1 = only these, -1 = without these, absent = ignored */
 function filters(key){
   const v=local.get(key,{}), old=Array.isArray(v.decades); // earlier Explore filters had another shape
-  const f={sort:v.sort||"best",watch:old?(v.watch===false?-1:0):v.watch||0,score:!!v.score,fresh:!!v.fresh,inSimilar:v.inSimilar!==false,
+  const f={sort:v.sort||"best",watch:old?(v.watch===false?-1:0):v.watch||0,fresh:!!v.fresh,inSimilar:v.inSimilar!==false,
     decades:old?Object.fromEntries(v.decades.map(d=>[d,1])):{...v.decades},cats:{},tags:old?Object.fromEntries((v.boost||[]).map(t=>[t,1])):{...v.tags}};
   for(const[c,n]of Object.entries(v.cats||{}))if(n)(MAIN.includes(c)?f.cats:f.tags)[c]=n;
   for(const c of MAIN)if(f.tags[c]){f.cats[c]=f.tags[c];delete f.tags[c]} // chosen while it sat among the tags
   f.save=()=>local.set(key,{...f,save:undefined});
-  f.empty=()=>!f.watch&&!f.score&&![f.decades,f.cats,f.tags].some(o=>Object.keys(o).length);
-  f.clear=()=>{f.watch=0;f.score=false;f.decades={};f.cats={};f.tags={}};
+  f.empty=()=>!f.watch&&![f.decades,f.cats,f.tags].some(o=>Object.keys(o).length);
+  f.clear=()=>{f.watch=0;f.decades={};f.cats={};f.tags={}};
   return f;
 }
 const MAIN=["animation","documentary","short"];
 const POPULAR=["horror","drama","fantasy","sci-fi","thriller","western","musical","comedy","action","adventure","crime","romance","mystery","war","family","history"];
 const xf=filters("explore"), wf=filters("watchFilters");
-wf.score=false; // To watch has a sort menu instead
 const hasTag=(f,t)=>{const all=tagsOf(f);return all.includes(t)||(t==="musical"&&all.includes("music"))};
 /* short: 40 minutes or less; without a running time, go by the tags */
 const isShort=f=>f.runtime>0?f.runtime<=40:hasTag(f,"short")||hasTag(f,"short film");
@@ -738,7 +738,7 @@ function mix(ranked,pool,n){
 }
 const watcher=window.IntersectionObserver&&new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){watcher.unobserve(e.target);e.target.load()}}),{rootMargin:"300px"});
 const extra=new Map(); // films that are not in my collection yet
-function tile({f,wild,fresh,plain,quick,scored=xf.score}){
+function tile({f,wild,fresh,plain,quick,scored}){
   const t=el("div",null,"tile"+(wild?" wild":"")+(fresh?" new":"")), open=el("button",null,"open");let img=poster(f);
   if(fresh){extra.set(idOf(f),f);open.setAttribute("aria-label",f.title+", not in your films")}
   if(img.tagName==="IMG")img.loading="lazy";
@@ -766,9 +766,7 @@ function pager(box,make){
 /* draws the filter rows of a page (p is its id prefix) over the films it can show; returns those that pass */
 function filtered(p,s,all,redraw,extras=[]){
   const after=fn=>()=>{fn();s.save();redraw()}, done=after(()=>{});
-  const scored=all.some(f=>points(f));
   $(p+"Toggles").replaceChildren(...extras,
-    ...(p==="x"&&(scored||useTmdb())?[chip("By score",s.score,after(()=>s.score=!s.score))]:[]),
     ...(s.empty()?[]:[chip("✕ Clear",false,after(s.clear))]));
   const decades=[...new Set([...all.map(decade).filter(Boolean),...Object.keys(s.decades).map(Number)])].sort((a,b)=>b-a);
   $(p+"Decades").replaceChildren(...decades.map(d=>tri(d+"s",s.decades,d,done)));
@@ -790,25 +788,24 @@ function filtered(p,s,all,redraw,extras=[]){
 }
 const total=(found,all)=>found.length+(found.length===all.length?"":" of "+all.length)+(found.length===1&&found.length===all.length?" film":" films");
 let gridPages,listPages,watchPages;
+function sorted(list,kind){
+  const released=f=>/^\d{4}-/.test(f.date)?f.date:String(f.year), marked=f=>f.great||f.interesting?1:0, byTitle=(a,b)=>a.title.localeCompare(b.title);
+  const orders={best:(a,b)=>marked(b)-marked(a)||points(b)-points(a)||byTitle(a,b),title:byTitle,
+    date:(a,b)=>released(b).localeCompare(released(a))||byTitle(a,b),random:(a,b)=>dice(a)-dice(b)};
+  return[...list].sort(orders[kind]||orders.best);
+}
 function explore(fresh){
-  const all=accepted();
-  const shuffle=chip("Shuffle",false,()=>{seed=Math.random();explore()});shuffle.classList.add("iconed");shuffle.prepend(icon("shuffle"));
-  const watch={v:xf.watch};
-  const found=filtered("x",xf,all,()=>explore(true),
-    [tri("To watch",watch,"v",()=>{xf.watch=watch.v||0;xf.save();explore(true)}),...(xf.score?[]:[shuffle])]);
-  const key=new Map(found.map(f=>[f,[xf.score?points(f):quality(f),dice(f)]]));
-  const ranked=[...found].sort((a,b)=>{const x=key.get(a),y=key.get(b);return y[0]-x[0]||x[1]-y[1]});
-  $("xTotal").textContent=total(found,all);
-  (gridPages||=pager($("grid"),tile))(xf.score?ranked.map(f=>({f})):mix(ranked,found,15).map(x=>({f:x.f})),fresh===true?0:$("grid").childElementCount);
+  const all=accepted(), watch={v:xf.watch};
+  const found=filtered("x",xf,all,()=>explore(true),[tri("To watch",watch,"v",()=>{xf.watch=watch.v||0;xf.save();explore(true)})]);
+  $("xTotal").textContent=total(found,all);$("xSort").value=xf.sort;
+  (gridPages||=pager($("grid"),tile))(sorted(found,xf.sort).map(f=>({f,scored:xf.sort==="best"})),fresh===true?0:$("grid").childElementCount);
   if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Keep some films on Find first.","mute"));
 }
 function watchList(fresh){
   const all=wanted();
   const found=filtered("w",wf,all,()=>watchList(true));
-  const released=f=>/^\d{4}-/.test(f.date)?f.date:String(f.year), marked=f=>f.great||f.interesting?1:0, byTitle=(a,b)=>a.title.localeCompare(b.title);
-  const orders={best:(a,b)=>marked(b)-marked(a)||points(b)-points(a)||byTitle(a,b),title:byTitle,date:(a,b)=>released(b).localeCompare(released(a))||byTitle(a,b)};
-  const rows=found.sort(orders[wf.sort]||orders.best);
-  $("wTotal").textContent=all.length?total(found,all):"";$("wSort").hidden=!all.length;$("wSort").value=orders[wf.sort]?wf.sort:"best";
+  const rows=sorted(found,wf.sort);
+  $("wTotal").textContent=all.length?total(found,all):"";$("wSort").hidden=!all.length;$("wSort").value=wf.sort;
   (watchPages||=pager($("watch"),tile))(rows.map(f=>({f,plain:true,scored:wf.sort==="best"})),fresh===true?0:$("watch").childElementCount);
   if(!rows.length)$("watch").append(el("p",all.length?"No films match.":"Nothing yet. Swipe a card up on Find.","mute"));
 }
@@ -840,6 +837,10 @@ function refilter(){
 }
 $("xq").oninput=()=>exploreSoon();
 $("wq").oninput=()=>watchSoon();
+/* Random deals again each time the menu is opened or a choice is made */
+const deal=()=>{seed=Math.random();explore(true)};
+$("xSort").onpointerdown=()=>{if(xf.sort==="random")deal()};
+$("xSort").onchange=()=>{xf.sort=$("xSort").value;xf.save();deal()};
 $("wSort").onchange=()=>{wf.sort=$("wSort").value;wf.save();watchList(true)};
 /* ---------- film page ---------- */
 let current=null, editing=false, quickView=false, person=null, sheetReturn=false, pushed=0, backTo=0, fromView="exploreView";const stack=[];
@@ -1054,15 +1055,14 @@ function similarList(f){
   const others=accepted().filter(x=>idOf(x)!==current&&ok(x));
   const close=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0)
     .sort((a,b)=>(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
-  let mineTiles=(xf.score?close.map(x=>({f:x})):mix(close,others,7)), newTiles=[], note="";
+  let mineTiles=mix(close,others,7), newTiles=[], note="";
   if(xf.fresh&&can){
     fetchNew(f);const e=newLike.get(idOf(f));
     newTiles=e.list.filter(x=>idOf(x)!==current&&!known(x)&&ok(x)).map(x=>({f:x,fresh:true}));
     note=e.loading?"Looking for new films…":e.error?"Could not get new films: "+e.error:newTiles.length?"Blue border: not in your films yet.":"No new films match.";
   }
   let tiles=[];
-  if(xf.score)tiles=[...mineTiles,...newTiles].sort((a,b)=>points(b.f)-points(a.f));
-  else for(let i=0;i<Math.max(mineTiles.length,newTiles.length);i++)tiles.push(...[mineTiles[i],newTiles[i]].filter(Boolean));
+  for(let i=0;i<Math.max(mineTiles.length,newTiles.length);i++)tiles.push(...[mineTiles[i],newTiles[i]].filter(Boolean));
   $("simNote").textContent=note;
   $("similar").replaceChildren(...tiles.map(tile));
   if(!tiles.length&&!note)$("similar").append(el("p","Nothing similar yet.","mute"));
