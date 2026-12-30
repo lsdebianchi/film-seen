@@ -933,11 +933,11 @@ async function filmography(p){
     const c=await tmdb(`/person/${id}/movie_credits`);
     const raw=p.role==="director"?c.crew.filter(m=>m.job==="Director")
       :c.cast.filter(m=>!/\b(self|himself|herself)\b/i.test(m.character||"")&&!m.genre_ids?.some(g=>g===99||g===10770));
-    return[...new Map(raw.filter(m=>yearOf(m)&&m.vote_count>=20).map(m=>[m.id,m])).values()]
+    return[...new Map(raw.filter(m=>yearOf(m)).map(m=>[m.id,m])).values()]
       .map(m=>card({title:m.title,year:yearOf(m),tmdb:m.id,poster:posterUrl(m.poster_path),vote:weighted(m)}))
-      .sort((a,b)=>b.vote-a.vote).slice(0,60);
+      .sort((a,b)=>b.vote-a.vote||b.year-a.year);
   }
-  const got=await sample.json(`List up to 24 feature films ${p.role==="director"?"directed by":"starring"} ${p.name}, best regarded first. Only films you are sure of.
+  const got=await sample.json(`List ${p.role==="director"?"every feature film directed by":"up to 60 feature films starring"} ${p.name}, best regarded first. Only films you are sure of.
 Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
   return(Array.isArray(got)?got:[]).filter(x=>x?.title&&+x.year).map(card);
 }
@@ -956,7 +956,7 @@ function paintPerson(p,e){
   const more=e.loading?null:passRest(e.list,personKey(p),()=>{const y=scrollY;paintPerson(p,e);scrollTo(0,y)});
   $("personMore").replaceChildren(...(more?[more]:[]));
   const what=p.role==="director"?"Directed by ":"With ";
-  $("personNote").textContent=e.loading?"Loading films…":e.error?"Could not load: "+e.error:!e.list.length?"No films found.":what+p.name+". Blue border: not in your films; + keeps it.";
+  $("personNote").textContent=e.loading?"Loading films…":e.error?"Could not load: "+e.error:!e.list.length?"No films found.":e.list.length+(e.list.length===1?" film ":" films ")+what.toLowerCase()+p.name+". Blue border: not in your films; + keeps it.";
   $("person").replaceChildren(...e.list.map(f=>{
     const have=findFilm(f), t=tile(have?{f:have,quick:true}:{f,fresh:true,quick:true});
     t.querySelector(".open span:last-child").textContent=[f.title,f.year,have&&have.status!=="yes"&&STATE[have.status]].filter(Boolean).join(" · ");
