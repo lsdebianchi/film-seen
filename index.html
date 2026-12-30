@@ -644,14 +644,15 @@ function editor(f){
   }
   const state=el("div",null,"row nowrap");
   for(const [s,label] of [["yes","Keep"],["dunno","Pass"],["no","Never"]]){
-    const b=toggle(label,f.status===s,()=>setState(f,s),filmPage);b.style.flex=1;state.append(b);
+    const b=toggle(label,f.status===s,()=>{setState(f,s);if(!films[idOf(f)])setTimeout(()=>say(verdictText(f,s)),150)},filmPage);b.style.flex=1;state.append(b);
   }
   const mine=el("input");mine.placeholder="My tags, comma separated";mine.value=f.mine.join(", ");
   mine.onchange=()=>{f.mine=mine.value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);put(f)};
   return[state,flags,mine,tagList(f)];
 }
 function filmPage(){
-  const f=films[current];if(!f)return;
+  const f=films[current];
+  if(!f){if(current&&!$("filmView").hidden)$("bBack").onclick();return} // deleted
   $("title").textContent=f.title;
   const hero=el("div",null,"hero");hero.append(poster(f));
   findPoster(f,filmPage);
@@ -700,7 +701,13 @@ function list(){
 }
 /* a long swipe on a row: left changes the verdict, right sets the marks */
 const MARKS=[["great","star","Great"],["interesting","bang","Interesting"],["watch","eye","To watch"]];
-function setState(f,status){f.status=status;if(status!=="yes")f.watch=false;if(status==="no")f.great=f.interesting=false;put(f)}
+/* a title typed by hand that never matched a film: nothing to remember, so Pass or Never deletes it */
+const textOnly=f=>!f.year||(!f.tmdb&&!f.director&&!f.hook&&!f.genres.length&&!f.themes.length);
+const verdictText=(f,status)=>f.title+": "+(films[idOf(f)]?STATE[status].toLowerCase():"deleted");
+function setState(f,status){
+  f.status=status;if(status!=="yes")f.watch=false;if(status==="no")f.great=f.interesting=false;
+  if(status!=="yes"&&textOnly(f))drop(f);else put(f);
+}
 function setMark(f,key){f[key]=!f[key];if(key==="watch"&&f.watch)f.status="yes";put(f)} // to watch is always a kept film
 let openRow=null;
 function swipeable(card,left,right){
@@ -742,7 +749,7 @@ function verdicts(f){
   for(const [status,label,cls] of [["yes","Keep","qYes"],["dunno","Pass","qDunno"],["no","Never","qNo"]]){
     if(status===f.status)continue;
     const b=el("button",label,cls);
-    b.onclick=()=>{openRow=null;setState(f,status);list();say(f.title+": "+STATE[status].toLowerCase())};
+    b.onclick=()=>{openRow=null;setState(f,status);list();say(verdictText(f,status))};
     box.append(b);
   }
   return box;
@@ -855,7 +862,7 @@ function addFilm(f,typed){
   const c=clean({...f,v:VERSION,status:"yes"}),old=findFilm(c);
   const rec=old?{...old,status:"yes"}:c;
   // replaces an earlier entry that was saved as just a title
-  Object.values(films).filter(x=>!x.year&&!x.tmdb&&[norm(c.title),norm(typed)].includes(norm(x.title))).forEach(x=>{
+  Object.values(films).filter(x=>textOnly(x)&&[norm(c.title),norm(typed)].includes(norm(x.title))).forEach(x=>{
     for(const k of ["watch","great","interesting"])rec[k]=rec[k]||x[k];
     rec.mine=[...new Set([...rec.mine,...x.mine])];drop(x);
   });
@@ -920,6 +927,7 @@ draw();
     const raw=await store.load(), old=[];
     raw.forEach(x=>{const f=clean(x);films[idOf(f)]=f;if(x.v!==VERSION)old.push(f)});
     old.forEach(put); // save converted records in the new format
+    if(!stale)Object.values(films).filter(f=>f.status!=="yes"&&textOnly(f)).forEach(drop);
     if(!stale)FAVS.map(f=>clean({...f,v:VERSION,status:"yes"})).filter(f=>!known(f)).forEach(put);
     inbox=local.get("inbox",[]).map(card).filter(f=>!known(f));local.set("inbox",inbox);
     queue=[...inbox];addToQueue(SEED);
