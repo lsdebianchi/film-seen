@@ -646,7 +646,9 @@ const boosts=f=>tagsOf(f).filter(t=>xf.boost.has(t)).length;
 const flip=(set,v)=>set.has(v)?set.delete(v):set.add(v);
 const cap=t=>t[0].toUpperCase()+t.slice(1);
 function chip(label,on,fn){const b=toggle(label,on,fn,()=>{});b.setAttribute("aria-pressed",on);return b}
-function dice(f){let h=2166136261;for(const c of idOf(f)+seed)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+const dealt=new Map();
+function dice(f){const k=idOf(f)+seed;let v=dealt.get(k);if(v===undefined)dealt.set(k,v=roll(k));return v}
+function roll(k){let h=2166136261;for(const c of k)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
 /* ranked order, with every nth place given to a random film from the pool */
 function mix(ranked,pool,n){
   const used=new Set(), random=[...pool].sort((a,b)=>dice(a)-dice(b)), out=[];
@@ -675,6 +677,18 @@ function tile({f,wild,fresh,plain}){
   return t;
 }
 const quality=f=>(f.great?4:2)+(f.interesting?.5:0)-(f.watch?.5:0);
+/* only the posters you can reach are built; more arrive as you scroll */
+let waiting=[], returning=0; // returning: posters to rebuild after Back, to keep the place
+const gridEnd=el("div");gridEnd.style.height="1px";
+function fillMore(){$("grid").append(...waiting.splice(0,30).map(tile))}
+const endWatcher=window.IntersectionObserver&&new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&waiting.length){fillMore();endWatcher.unobserve(gridEnd);endWatcher.observe(gridEnd)}},{rootMargin:"600px"});
+function fillGrid(list){
+  waiting=list;$("grid").replaceChildren();fillMore();
+  while(waiting.length&&$("grid").childElementCount<returning)fillMore();
+  returning=0;
+  if(endWatcher){$("grid").after(gridEnd);endWatcher.unobserve(gridEnd);endWatcher.observe(gridEnd)}
+  else while(waiting.length)fillMore();
+}
 function explore(){
   const all=accepted(), counts={};
   const after=fn=>()=>{fn();remember();explore()};
@@ -704,9 +718,10 @@ function explore(){
   const words=$("xq").value.toLowerCase().split(/\s+/).filter(Boolean);
   const hay=f=>[f.title,f.director,f.year,f.year?decade(f)+"s":"",f.hook,...tagsOf(f),...f.genres].join(" ").toLowerCase();
   const found=all.filter(f=>{if(!passes(f))return false;const h=hay(f);return words.every(w=>h.includes(w))});
-  const ranked=[...found].sort((a,b)=>boosts(b)-boosts(a)||(xf.score?points(b)-points(a):quality(b)-quality(a))||dice(a)-dice(b));
+  const key=new Map(found.map(f=>[f,[boosts(f),xf.score?points(f):quality(f),dice(f)]]));
+  const ranked=[...found].sort((a,b)=>{const x=key.get(a),y=key.get(b);return y[0]-x[0]||y[1]-x[1]||x[2]-y[2]});
   $("xTotal").textContent=found.length+" films";
-  $("grid").replaceChildren(...(xf.score?ranked.map(f=>tile({f})):mix(ranked,found,15).map(x=>tile({f:x.f}))));
+  fillGrid(xf.score?ranked.map(f=>({f})):mix(ranked,found,15).map(x=>({f:x.f})));
   if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Keep some films on Find first.","mute"));
 }
 function watchList(){
@@ -846,7 +861,7 @@ function openFilm(id){
 function goBack(){
   editing=false;
   if(stack.length){current=stack.pop();show("filmView")}
-  else{current=null;show(fromView);scrollTo(0,backTo)}
+  else{current=null;if(fromView==="exploreView")returning=$("grid").childElementCount;show(fromView);scrollTo(0,backTo)}
 }
 $("bBack").onclick=()=>{if(pushed)window.history.back();else goBack()};
 addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden)goBack()});
@@ -940,8 +955,8 @@ function cachedRow(f){
   if(!c||c.sig!==rowSig(f)){c={sig:rowSig(f),node:row(f)};rowCache.set(f,c)}
   return c.node;
 }
-const soon=fn=>{let t;return()=>{clearTimeout(t);t=setTimeout(fn,150)}};
-const exploreSoon=soon(explore);
+const soon=(fn,ms=150)=>{let t;return()=>{clearTimeout(t);t=setTimeout(fn,ms)}};
+const exploreSoon=soon(explore,350); // wait for a pause between letters
 function row(f){
   const d=el("div",null,"card film"),head=el("div",null,"head"),text=el("div"),thumb=el("div",null,"thumbWrap");
   let img=poster(f,"thumb");if(img.tagName==="IMG")img.loading="lazy";
@@ -1047,7 +1062,7 @@ Reply with only a JSON array, one item per film you are sure exists, leaving out
 };
 /* adding by hand: look the film up, then pick the match. A bare title is never saved. */
 let searching=0;
-function resetAdd(){searching++;$("aTitle").value=$("aYear").value="";$("found").replaceChildren();$("bAdd").disabled=false}
+function resetAdd(){searching++;clearTimeout(typing);$("aTitle").value=$("aYear").value="";$("found").replaceChildren();$("bAdd").disabled=false}
 const note=text=>$("found").replaceChildren(el("p",text,"mute"));
 const findFilm=f=>Object.values(films).find(x=>!textOnly(x)&&((f.tmdb&&x.tmdb===f.tmdb)||(norm(x.title)===norm(f.title)&&x.year&&Math.abs(x.year-f.year)<=1)));
 async function matches(title,year){
@@ -1093,11 +1108,13 @@ function paintSuggest(){
   const n=seedFilms().length,b=$("bSuggest");
   b.hidden=!n;b.replaceChildren(icon("funnel"),"Suggest from the filter ("+n+")");
 }
-async function lookUp(){
-  const title=$("aTitle").value.trim(),year=+$("aYear").value||0;
-  if(!ready||!title||$("bAdd").disabled)return;
+async function lookUp(live){
+  const title=$("aTitle").value.trim(),year=$("aYear").value.trim().length===4?+$("aYear").value||0:0;
+  if(!ready||!title||(!live&&$("bAdd").disabled))return;
   if(!sample&&!useTmdb()){note(hosted()?"Film lookup is unavailable here, so films can't be added.":"Add a TMDB key in Settings to look films up.");return}
-  const run=++searching;$("bAdd").disabled=true;note("Searching…");
+  const run=++searching;
+  // while typing, the last results stay on screen until the new ones are in
+  if(!live){$("bAdd").disabled=true;note("Searching…")}else if(!$("found").firstChild)note("Searching…");
   try{
     const list=await matches(title,year);if(run!==searching)return;
     if(list.length)$("found").replaceChildren(el("p","Tap a film to keep it, or the funnel to also filter by it:","mute"),...list.map(f=>result(f,title)));
@@ -1105,8 +1122,15 @@ async function lookUp(){
   }catch(e){if(run===searching)note("Search failed: "+(e.message||e.code)+". Nothing was added.")}
   if(run===searching)$("bAdd").disabled=false;
 }
-$("bAdd").onclick=lookUp;
-$("aTitle").onkeydown=$("aYear").onkeydown=e=>{if(e.key==="Enter")lookUp()};
+$("bAdd").onclick=()=>lookUp();
+let typing;
+$("aTitle").oninput=$("aYear").oninput=()=>{
+  clearTimeout(typing);if(!useTmdb())return;
+  searching++;$("bAdd").disabled=false; // anything still on its way is out of date
+  if($("aTitle").value.trim().length<2){$("found").replaceChildren();return}
+  typing=setTimeout(()=>lookUp(true),350);
+};
+$("aTitle").onkeydown=$("aYear").onkeydown=e=>{if(e.key==="Enter"){clearTimeout(typing);lookUp()}};
 async function exportFile(filename,data){
   if(downloads){try{await downloads.save({filename,data});say("Exported.")}catch{say("Export cancelled or failed.")}return}
   if(hosted()){say("Downloads are unavailable here.");return}
