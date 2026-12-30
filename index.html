@@ -381,7 +381,7 @@ function upgrade(f){
 function clean(raw){
   const f=upgrade(raw);
   return{v:VERSION,title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,
-    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,seed:!!f.seed,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0,imdb:String(f.imdb||"")};
+    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,seed:!!f.seed,undated:!!f.undated,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0,imdb:String(f.imdb||"")};
 }
 const card=f=>({...clean({...f,v:VERSION}),status:""});
 const accepted=()=>Object.values(films).filter(f=>f.status==="yes");
@@ -842,7 +842,7 @@ async function fillIn(id,f){
   if(!useTmdb()||!f.tmdb||f.hook||filled.has(id))return;filled.add(id);
   try{
     const d=card(await details(f.tmdb));await addScores([d]);
-    extra.set(id,{...d,title:f.title,year:f.year||d.year});
+    extra.set(id,{...d,title:f.title,year:f.year||d.year,undated:f.undated});
     if(current===id&&!$("filmView").hidden&&!films[id])filmPage();
   }catch{filled.delete(id)}
 }
@@ -884,7 +884,7 @@ function decide(f){
 /* after looking through a list: pass on everything in it that is not in my films */
 let bulk=null;
 function passRest(list,key,repaint){
-  const rest=list.filter(f=>f.year&&!findFilm(clean({...f,v:VERSION})));
+  const rest=list.filter(f=>(f.year||f.undated)&&!findFilm(clean({...f,v:VERSION})));
   const undo=!rest.length&&bulk?.key===key;
   if(!rest.length&&!undo)return null;
   const n=undo?bulk.films.length:rest.length, many=n===1?" film":" films";
@@ -927,15 +927,20 @@ function peopleRow(id,f){
 }
 const filmographies=new Map();
 const personKey=p=>p.role+":"+(p.id||norm(p.name));
+/* for ordering: under 20 votes, a rating is pulled toward 5 out of 10, the more the fewer there are */
+const cautious=m=>5+((m.vote_count?m.vote_average:5)-5)*Math.min(m.vote_count||0,20)/20;
 async function filmography(p){
   if(useTmdb()){
     const id=p.id||(await tmdb("/search/person",{query:p.name})).results[0]?.id;if(!id)throw new Error("TMDB doesn't know this name");
     const c=await tmdb(`/person/${id}/movie_credits`);
-    const raw=p.role==="director"?c.crew.filter(m=>m.job==="Director")
-      :c.cast.filter(m=>!/\b(self|himself|herself)\b/i.test(m.character||"")&&!m.genre_ids?.some(g=>g===99||g===10770));
-    return[...new Map(raw.filter(m=>yearOf(m)).map(m=>[m.id,m])).values()]
-      .map(m=>card({title:m.title,year:yearOf(m),tmdb:m.id,poster:posterUrl(m.poster_path),vote:weighted(m)}))
-      .sort((a,b)=>b.vote-a.vote||b.year-a.year);
+    const director=p.role==="director", raw=director?c.crew.filter(m=>m.job==="Director"):c.cast;
+    /* nothing is hidden: films by rating, then (for actors) appearances as themselves, then films with no date */
+    const aside=m=>!director&&(/\b(self|himself|herself)\b/i.test(m.character||"")||m.genre_ids?.includes(99))?1:0;
+    const all=new Map();
+    for(const m of raw){const had=all.get(m.id);if(!had||aside(m)<aside(had))all.set(m.id,m)}
+    const group=m=>yearOf(m)?aside(m):2;
+    return[...all.values()].sort((a,b)=>group(a)-group(b)||cautious(b)-cautious(a)||yearOf(b)-yearOf(a))
+      .map(m=>card({title:m.title,year:yearOf(m),undated:!yearOf(m),tmdb:m.id,poster:posterUrl(m.poster_path),vote:weighted(m)}));
   }
   const got=await sample.json(`List ${p.role==="director"?"every feature film directed by":"up to 60 feature films starring"} ${p.name}, best regarded first. Only films you are sure of.
 Reply with only a JSON array. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence"}.`);
@@ -959,12 +964,12 @@ function paintPerson(p,e){
   $("personNote").textContent=e.loading?"Loading films…":e.error?"Could not load: "+e.error:!e.list.length?"No films found.":e.list.length+(e.list.length===1?" film ":" films ")+what.toLowerCase()+p.name+". Blue border: not in your films; + keeps it.";
   $("person").replaceChildren(...e.list.map(f=>{
     const have=findFilm(f), t=tile(have?{f:have,quick:true}:{f,fresh:true,quick:true});
-    t.querySelector(".open span:last-child").textContent=[f.title,f.year,have&&have.status!=="yes"&&STATE[have.status]].filter(Boolean).join(" · ");
+    t.querySelector(".open span:last-child").textContent=[f.title,f.year||"No date",have&&have.status!=="yes"&&STATE[have.status]].filter(Boolean).join(" · ");
     if(!have){
       const add=el("button",null,"quickAdd");add.append(icon("plus"));add.setAttribute("aria-label","Keep "+f.title);
       add.onclick=async()=>{
         add.disabled=true;let full=f;
-        if(useTmdb()){try{full=card(await details(f.tmdb))}catch{say("Could not load that film. Try again.");add.disabled=false;return}}
+        if(useTmdb()){try{full={...card(await details(f.tmdb)),undated:f.undated}}catch{say("Could not load that film. Try again.");add.disabled=false;return}}
         if(findFilm(full))return;
         const rec=adopt(full);say("Kept "+rec.title);if(person===p&&!$("personView").hidden){const y=scrollY;paintPerson(p,e);scrollTo(0,y)}
       };
@@ -1170,7 +1175,7 @@ function list(fresh){
 /* a long swipe on a row: left changes the verdict, right sets the marks */
 const MARKS=[["great","star","Great"],["interesting","bang","Interesting"],["watch","eye","To watch"],["seed","funnel","Manual pick"]];
 /* a title typed by hand that never matched a film: nothing to remember, so Pass or Never deletes it */
-const textOnly=f=>!f.year||(!f.tmdb&&!f.director&&!f.hook&&!f.genres.length&&!f.themes.length);
+const textOnly=f=>(!f.year&&!f.undated)||(!f.tmdb&&!f.director&&!f.hook&&!f.genres.length&&!f.themes.length);
 const verdictText=(f,status)=>f.title+": "+(films[idOf(f)]?STATE[status].toLowerCase():"deleted");
 function setState(f,status){
   f.status=status;if(status!=="yes")f.watch=false;if(status==="no")f.great=f.interesting=f.seed=false;
