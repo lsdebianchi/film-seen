@@ -104,7 +104,10 @@ body.picking section{padding-bottom:90px}body.picking #msg{bottom:calc(env(safe-
 .tile.picked::after,.hero.picked::after{content:"✓";position:absolute;right:5px;top:0;margin-top:calc(150% - 31px);width:26px;height:26px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
 .hero.picked::after{right:calc(20% + 6px);top:auto;bottom:6px;margin:0}.hero.small.picked::after{right:calc(30% + 6px)}
 h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middle}
-.selAdd{position:relative;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card);box-shadow:var(--shadow)}.selAdd[hidden]{display:none}.selAdd .ic{width:20px;height:20px}.selAdd select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
+#useRow{display:flex;gap:8px;margin-top:10px}
+.btnSel{position:relative;flex:1;min-width:0;padding:10px 8px;background:var(--card);border:1px solid var(--line);border-radius:12px;white-space:nowrap;cursor:pointer}.btnSel[hidden]{display:none}.btnSel .ic{width:18px;height:18px}
+.btnSel select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
+.btnSel.on{border-color:#6b4fbb;color:#6b4fbb;font-weight:600}.btnSel:has(select:disabled){opacity:.4}
 .selCard{display:block;width:100%;text-align:left;margin-bottom:10px}.selCard small{display:block;color:var(--mute);font-weight:400}
 .thumbs{display:flex;gap:6px;margin-top:8px}.thumbs>*{width:18%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;overflow:hidden;font-size:10px}
 #selName,#selText{width:100%;box-sizing:border-box;font-size:16px;margin:8px 0}#selOne .row{flex-wrap:wrap;gap:8px;margin:8px 0}
@@ -134,7 +137,7 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 .hero.small img,.hero.small .blank{width:40%}
 .corner{position:absolute;top:0;right:0;display:flex;flex-direction:column;gap:8px}
 .corner .eye{width:40px;height:40px}
-#bSimilar{width:100%;margin-top:10px}.passRest{width:100%;margin-top:18px}
+.passRest{width:100%;margin-top:18px}
 .people{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.people button{padding:5px 11px;font-size:13px;border-radius:99px}.people .mute{margin-left:2px}
 #favs .chips{flex-wrap:wrap;overflow:visible;align-items:center}#favs .link{border:0;background:transparent;padding:4px 0;font-weight:600;box-shadow:none}
 .tile .quickAdd{position:absolute;top:4px;right:4px;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1b7a47;border-color:#1b7a47;color:#fff}
@@ -224,10 +227,12 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
     <div id="detail"></div>
     <div class="corner">
       <button id="bEye" class="eye" data-icon="eye" aria-label="To watch"></button>
-      <label id="selAdd" class="selAdd" data-icon="bookmark" hidden><select id="selPick" aria-label="Add to a selection"></select></label>
     </div>
   </div>
-  <button id="bSimilar" class="iconed" data-icon="plus">Add similar to find queue</button>
+  <div id="useRow">
+    <label id="selAdd" class="btnSel iconed" data-icon="bookmark" hidden>Add to selection<select id="selPick" aria-label="Add to selection"></select></label>
+    <label id="queueBtn" class="btnSel iconed" data-icon="funnel">Find queue<select id="queuePick" aria-label="Find queue"></select></label>
+  </div>
   <div id="similarBox"><h3 style="margin-top:18px">Similar films</h3><div id="simToggles" class="chips"></div><p id="simNote" class="mute"></p><div id="similar" class="grid"></div></div>
 </section>
 
@@ -652,7 +657,7 @@ function topUp(){
 async function addSimilar(f){
   if(!f||!ready)return;
   if(!useTmdb()&&!sample){say(hosted()?"The find queue can't be filled here.":"Add a TMDB key in Settings first.");return}
-  $("bSimilar").disabled=true;say("Finding films like "+f.title+"…",true);
+  $("queuePick").disabled=true;say("Finding films like "+f.title+"…",true);
   try{
     let list;
     if(useTmdb()){
@@ -668,7 +673,7 @@ async function addSimilar(f){
     const add=addToQueue(list,true);add.forEach(x=>x.from=f.title);keep(add); // from: counted on the card
     say(add.length?add.length+(add.length===1?" film":" films")+" from "+f.title+" added to the find queue":"No new films from "+f.title+" for the find queue.");
   }catch(e){say("Could not fill the find queue: "+(e.message||e.code))}
-  $("bSimilar").disabled=false;
+  $("queuePick").disabled=false;
 }
 
 /* ---------- posters ---------- */
@@ -958,7 +963,7 @@ const STATE={yes:"Kept",dunno:"Passed",no:"Never"};
 function tagList(f){const t=el("div");[...f.genres,...f.themes,...f.mine].forEach(x=>t.append(el("span",x,"tag")));return t}
 function editor(f){
   const flags=el("div",null,"row");
-  if(f.status!=="no")for(const [key,name,label] of MARKS){
+  if(f.status!=="no")for(const [key,name,label] of MARKS.filter(m=>m[0]!=="seed")){
     const b=toggle(label,f[key],()=>setMark(f,key),filmPage);b.classList.add("iconed");b.prepend(icon(name));flags.append(b);
   }
   const state=el("div",null,"row nowrap");
@@ -983,7 +988,7 @@ function filmPage(){
   if(!mine)fillIn(current,f);
   const marksRow=el("div",null,"flags");marksRow.append(!mine?"Not in your films":f.status==="yes"?(f.watch?"To watch":quick?"Kept":""):STATE[f.status]);
   const edit=toggle(editing?"Done":"Edit",editing,()=>{editing=!editing},filmPage);edit.style.margin="8px 0";
-  const heading=el("h2",f.title);heading.append(markIcons(f,"flags"));paintSelAdd(f);
+  const heading=el("h2",f.title);heading.append(markIcons(f,"flags"));paintSelAdd(f);paintQueuePick(f);
   $("detail").replaceChildren(hero,heading,el("div",[f.year||"",scoreText(f)].filter(Boolean).join(" · "),"mute"),peopleRow(current,f),marksRow,
     ...(quick?decide(f):[]),...(f.hook?[el("p",f.hook)]:[]),...(quick?[tagList(f)]:[edit,...(editing?editor(f):[tagList(f)])]));
   $("bEye").hidden=quick||f.status!=="yes";$("bEye").classList.toggle("on",!!f.watch);$("bEye").setAttribute("aria-pressed",!!f.watch);
@@ -1026,7 +1031,7 @@ function decide(f){
     };
     verdict.append(b);
   }
-  for(const [key,name,label] of MARKS.filter(m=>m[0]!=="watch")){
+  for(const [key,name,label] of MARKS.filter(m=>m[0]==="great"||m[0]==="interesting")){
     const b=el("button",null,"iconed"+(mine&&f[key]?" on":""));b.append(icon(name),label);b.style.flex=1;b.disabled=mine&&f.status==="no";
     b.onclick=()=>{
       const rec=mine?films[current]:adopt(f);current=idOf(rec);
@@ -1174,7 +1179,20 @@ function similarList(f){
   if(!tiles.length&&!note)$("similar").append(el("p","Nothing similar yet.","mute"));
 }
 $("bEye").onclick=()=>{const f=films[current];if(!f)return;f.watch=!f.watch;put(f);say(f.watch?"Added to To watch":"Removed from To watch");filmPage()};
-$("bSimilar").onclick=()=>addSimilar(films[current]||extra.get(current));
+function paintQueuePick(f){
+  const mine=films[current], on=!!mine?.seed;
+  $("queuePick").replaceChildren(new Option("Find queue…",""),new Option("Add similar films","similar"),
+    ...(mine?.status==="no"?[]:[new Option(on?"Remove from manual picks":"Use as manual pick","seed")]));
+  $("queueBtn").classList.toggle("on",on);
+}
+$("queuePick").onchange=()=>{
+  const what=$("queuePick").value, f=films[current]||extra.get(current);
+  $("queuePick").value="";$("queuePick").blur();if(!f)return;
+  if(what==="similar")addSimilar(f);
+  if(what!=="seed")return;
+  const rec=films[current]||adopt(f);current=idOf(rec);
+  setMark(rec,"seed");paintFilter();filmPage();say(rec.title+(rec.seed?": added to manual picks":": removed from manual picks"));
+};
 const ROOTS=["selectionsView","swipeView","recsView","seenView","watchView","exploreView","moreView"];
 /* remember where we are before going to a film or a person */
 function leave(){
