@@ -88,7 +88,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
 .chips{scrollbar-width:none;margin:6px 0}.chips::-webkit-scrollbar{display:none}
 #bRecs:active{transform:scale(.97);opacity:.8}
-#bRecs.busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+#selOne button.busy::before,#bRecs.busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .full{position:fixed;inset:0;z-index:11;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 14px 80px}
 .full .fullHead{position:sticky;top:0;background:var(--bg);padding:10px 0 6px;z-index:1}.fullHead .row{justify-content:space-between;align-items:center;margin:0 0 8px}.fullHead h3{margin:0}
@@ -96,6 +96,15 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .who b{flex:none;font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid var(--line)}.who[aria-pressed=true] b{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .favHead{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.favHead h4{margin:0;font-size:13px}
 #xShuffle{margin-left:auto;padding:4px 10px;font-size:13px}
+#bSelect{margin-left:auto;padding:4px 12px;font-size:13px}#xShuffle:not([hidden])+*{margin-left:0}
+#exploreView.picking{padding-bottom:90px}
+#pickBar{position:fixed;left:0;right:0;bottom:0;z-index:7;max-width:480px;margin:0 auto;display:flex;gap:8px;align-items:center;padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);background:var(--card);box-shadow:var(--shadow)}
+#pickBar[hidden]{display:none}#pickBar input{flex:1;min-width:0;margin:0;font-size:16px}#pickBar button{flex:none}
+#grid.selecting .tile{position:relative}#grid.selecting .tile.picked>.open{outline:3px solid var(--blue);outline-offset:1px;border-radius:12px}
+#grid.selecting .tile.picked::after{content:"✓";position:absolute;right:6px;bottom:44px;width:26px;height:26px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.selCard{display:block;width:100%;text-align:left;margin-bottom:10px}.selCard small{display:block;color:var(--mute);font-weight:400}
+.thumbs{display:flex;gap:6px;margin-top:8px}.thumbs>*{width:18%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;overflow:hidden;font-size:10px}
+#selName,#selText{width:100%;box-sizing:border-box;font-size:16px;margin:8px 0}#selOne .row{flex-wrap:wrap;gap:8px;margin:8px 0}
 .sortRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}.sortRow select{width:auto;margin:0;padding:4px 0;border:0;background:transparent;color:inherit;font-size:16px;font-weight:600;text-align:right}
 .chips select{flex:none;width:auto;padding:4px 8px;font-size:16px;border-radius:99px}
 .chips button.not{border-color:var(--no);color:var(--no);text-decoration:line-through}
@@ -142,6 +151,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <button data-v="exploreView">Explore</button>
   <button data-v="recsView">New recommendations</button>
   <button data-v="watchView">To watch <span id="wanted"></span></button>
+  <button data-v="selectionsView">My selections</button>
   <button data-v="moreView">Settings</button>
 </nav>
 <div id="who" class="full" hidden>
@@ -177,9 +187,21 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <div id="xDecades" class="chips"></div>
   <div id="xCats" class="chips"></div>
   <div id="xTags" class="chips"></div>
-  <div class="sortRow"><span id="xTotal" class="mute"></span><button id="xShuffle" class="iconed" data-icon="shuffle" hidden>Shuffle</button><select id="xSort" aria-label="Sort by">
+  <div class="sortRow"><span id="xTotal" class="mute"></span><button id="bSelect">Select</button><button id="xShuffle" class="iconed" data-icon="shuffle" hidden>Shuffle</button><select id="xSort" aria-label="Sort by">
     <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option><option value="random">Random</option></select></div>
   <div id="grid" class="grid"></div>
+  <div id="pickBar" hidden><input id="pickName" aria-label="Name of this selection" autocomplete="off"><button id="pickSave" class="on">Save</button><button id="pickCancel">Cancel</button></div>
+</section>
+<section id="selectionsView" hidden>
+  <div id="selList"></div>
+  <div id="selOne" hidden>
+    <button id="selBack">‹ All selections</button>
+    <input id="selName" aria-label="Name of this selection">
+    <div class="row"><button id="shareImage" class="on"></button><button id="sharePdf"></button><button id="shareText"></button></div>
+    <textarea id="selText" rows="6" hidden></textarea>
+    <div id="selGrid" class="grid"></div>
+    <div class="row"><button id="selEdit">Add or remove films</button><button id="selDelete"></button></div>
+  </div>
 </section>
 
 <section id="watchView" hidden>
@@ -812,7 +834,8 @@ function tile({f,wild,fresh,plain,quick,scored}){
   const t=el("div",null,"tile"+(wild?" wild":"")+(fresh?" new":"")), open=el("button",null,"open");let img=poster(f);
   if(fresh){extra.set(idOf(f),f);open.setAttribute("aria-label",f.title+", not in your films")}
   if(img.tagName==="IMG")img.loading="lazy";
-  open.append(img,el("span",f.title+(scored&&points(f)?" · "+(f.meta||f.vote):"")));open.onclick=()=>openFilm(idOf(f),quick);
+  open.append(img,el("span",f.title+(scored&&points(f)?" · "+(f.meta||f.vote):"")));t.dataset.id=idOf(f);
+  open.onclick=()=>picking&&t.parentElement?.id==="grid"?pick(f):openFilm(idOf(f),quick);
   t.append(open);
   if(f.watch&&!plain)t.append(watchBadge());
   if(f.great||f.interesting||f.seed)t.append(markIcons(f,"badge"));
@@ -825,7 +848,7 @@ const quality=f=>(f.great?4:2)+(f.interesting?.5:0)-(f.watch?.5:0);
    keep = how many to rebuild at once, so that a redraw does not lose your place */
 function pager(box,make){
   let waiting=[];const end=el("div");end.style.height="1px";
-  const more=()=>box.append(...waiting.splice(0,30).map(make));
+  const more=()=>{box.append(...waiting.splice(0,30).map(make));if(box.id==="grid"&&picking)paintPicking()};
   const watch=window.IntersectionObserver&&new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&waiting.length){more();watch.unobserve(end);watch.observe(end)}},{rootMargin:"600px"});
   return(list,keep)=>{
     waiting=[...list];box.replaceChildren();more();
@@ -871,6 +894,7 @@ function explore(fresh){
   $("xShuffle").hidden=xf.sort!=="random";
   (gridPages||=pager($("grid"),tile))(sorted(found,xf.sort).map(f=>({f,scored:xf.sort==="best"})),fresh===true?0:$("grid").childElementCount);
   if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Keep some films on Find first.","mute"));
+  paintPicking();
 }
 function watchList(fresh){
   const all=wanted();
@@ -1141,7 +1165,7 @@ function similarList(f){
 }
 $("bEye").onclick=()=>{const f=films[current];if(!f)return;f.watch=!f.watch;put(f);say(f.watch?"Added to To watch":"Removed from To watch");filmPage()};
 $("bSimilar").onclick=()=>addSimilar(films[current]||extra.get(current));
-const ROOTS=["swipeView","recsView","seenView","watchView","exploreView","moreView"];
+const ROOTS=["selectionsView","swipeView","recsView","seenView","watchView","exploreView","moreView"];
 /* remember where we are before going to a film or a person */
 function leave(){
   if(!$("filmView").hidden)stack.push({id:current,quick:quickView,y:scrollY});
@@ -1511,20 +1535,186 @@ function menu(open){
   if(open)$("wanted").textContent="("+wanted().length+")";
   $("menu").hidden=$("shade").hidden=!open;if(open)$("addSheet").hidden=true;
 }
-const TITLES={swipeView:"Find",recsView:"New recommendations",seenView:"List",watchView:"To watch",exploreView:"Explore",moreView:"Settings"};
+const TITLES={swipeView:"Find",recsView:"New recommendations",seenView:"List",watchView:"To watch",exploreView:"Explore",selectionsView:"My selections",moreView:"Settings"};
 function show(view){
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
   $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";$("bFilter").hidden=view!=="swipeView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
-  if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="recsView")recsPage();if(view==="watchView"){watchList();enrich()}
+  if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="recsView")recsPage();if(view==="selectionsView")selectionsPage();if(view==="watchView"){watchList();enrich()}
   if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();if(view==="personView")personPage();
   scrollTo(0,0);bar.classList.remove("away");lastY=0;
 }
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;person=null;sheetReturn=false;show(b.dataset.v)});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;person=null;sheetReturn=false;selOpen=null;show(b.dataset.v)});
 $("bMenu").onclick=()=>menu(true);
 document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{resetAdd();paintSuggest();$("addSheet").hidden=$("shade").hidden=false;$("aTitle").focus()});
 $("shade").onclick=$("bCancel").onclick=()=>{menu(false);$("addSheet").hidden=true;if(!$("swipeView").hidden){syncFilter();redraw()}};
 $("bSuggest").onclick=()=>{local.set("findMode","manual");$("addSheet").hidden=true;show("swipeView")};
+
+/* ---------- selections: pick films on Explore, keep them, share them ---------- */
+let picking=null, selOpen=null, ready_=null; // picking: {films: Map(id → snapshot), id: selection being changed}
+const selections=()=>local.get("selections",[]);
+const snapshot=f=>({title:f.title,year:f.year,director:f.director||"",tmdb:f.tmdb||0,poster:f.poster||""});
+const count=n=>n+(n===1?" film":" films");
+function startPicking(sel){
+  picking={id:sel?.id||null,films:new Map((sel?.films||[]).map(f=>[idOf(card(f)),f]))};
+  $("pickName").value=sel?.name||"";
+  $("pickName").placeholder="Selection "+new Date().toLocaleDateString([],{day:"numeric",month:"short"});
+  if($("exploreView").hidden){stack.length=0;show("exploreView")}else paintPicking();
+}
+function paintPicking(){
+  $("pickBar").hidden=!picking;$("bSelect").hidden=!!picking;
+  $("grid").classList.toggle("selecting",!!picking);$("exploreView").classList.toggle("picking",!!picking);
+  if(picking){$("pickSave").textContent="Save "+picking.films.size;$("pickSave").disabled=!picking.films.size}
+  for(const t of $("grid").children){
+    if(!t.dataset.id)continue; // the "no films match" line
+    const on=!!picking&&picking.films.has(t.dataset.id);t.classList.toggle("picked",on);
+    if(picking)t.firstChild.setAttribute("aria-pressed",on);else t.firstChild.removeAttribute("aria-pressed");
+  }
+}
+function pick(f){
+  const id=idOf(f);if(!picking.films.delete(id))picking.films.set(id,snapshot(f));
+  paintPicking();
+}
+$("bSelect").onclick=()=>startPicking();
+$("pickCancel").onclick=()=>{const back=picking.id;picking=null;paintPicking();if(back){selOpen=back;show("selectionsView")}};
+$("pickSave").onclick=()=>{
+  const all=selections(), name=$("pickName").value.trim()||$("pickName").placeholder;
+  const sel=all.find(s=>s.id===picking.id), films_=[...picking.films.values()];
+  if(sel)Object.assign(sel,{name,films:films_});
+  else all.unshift({id:"s"+Date.now(),name,at:Date.now(),films:films_});
+  local.set("selections",all);selOpen=sel?.id||all[0].id;picking=null;paintPicking();
+  show("selectionsView");say("Saved to My selections.");
+};
+function selectionsPage(){
+  const all=selections(), sel=all.find(s=>s.id===selOpen);
+  $("selList").hidden=!!sel;$("selOne").hidden=!sel;ready_=null;
+  if(!sel){
+    selOpen=null;
+    $("selList").replaceChildren(...all.map(s=>{
+      const b=el("button",null,"selCard"), text=el("span",s.name), thumbs=el("div",null,"thumbs");
+      text.append(el("small",count(s.films.length)+" · "+new Date(s.at).toLocaleDateString()));
+      thumbs.append(...s.films.slice(0,5).map(f=>poster(card(f))));b.append(text,thumbs);
+      b.onclick=()=>{selOpen=s.id;selectionsPage();scrollTo(0,0)};return b;
+    }));
+    if(!all.length)$("selList").append(el("p","No selections yet. Open Explore and tap Select.","mute"));
+    return;
+  }
+  $("selName").value=sel.name;
+  for(const [id,label] of Object.entries(SHARE_LABELS)){$(id).textContent=label;$(id).disabled=false}
+  $("selDelete").textContent="Delete selection";$("selText").hidden=true;
+  $("selGrid").replaceChildren(...sel.films.map(x=>{
+    const f=card(x), id=idOf(f);if(!films[id]&&!extra.has(id))extra.set(id,f);
+    return tile({f:films[id]||f,plain:true});
+  }));
+}
+const openSelection=()=>selections().find(s=>s.id===selOpen);
+$("selBack").onclick=()=>{selOpen=null;selectionsPage()};
+$("selEdit").onclick=()=>startPicking(openSelection());
+$("selName").onchange=()=>{
+  const all=selections(), sel=all.find(s=>s.id===selOpen);
+  sel.name=$("selName").value.trim()||sel.name;$("selName").value=sel.name;local.set("selections",all);
+};
+$("selDelete").onclick=()=>{
+  if($("selDelete").textContent!=="Tap again to delete"){$("selDelete").textContent="Tap again to delete";return}
+  local.set("selections",selections().filter(s=>s.id!==selOpen));selOpen=null;selectionsPage();say("Selection deleted.");
+};
+
+/* ---------- sharing a selection ---------- */
+const SHARE_LABELS={shareImage:"Share picture",sharePdf:"Share PDF",shareText:"Share list"};
+const asText=sel=>sel.name+"\n"+sel.films.map((f,i)=>`${i+1}. ${f.title}${f.year?` (${f.year})`:""}${f.director?" — "+f.director:""}`).join("\n");
+/* posters for drawing; null where there is none or it cannot be read */
+async function pictures(list){
+  const out=new Map();
+  await inGroups(list,8,async x=>{
+    let url=x.poster;
+    if(!url&&useTmdb()){const hit=await search(x);url=posterUrl(hit?.poster_path)}
+    if(hosted()||!url.startsWith("https://image.tmdb.org/"))return;
+    await new Promise(done=>{
+      const i=new Image(), late=setTimeout(done,8000);i.crossOrigin="anonymous";
+      i.onload=()=>{clearTimeout(late);out.set(x,i);done()};i.onerror=()=>{clearTimeout(late);done()};
+      i.src=url+"?share"; // not the copy the page already cached without permission to redraw it
+    });
+  });
+  return out;
+}
+function sheet(title,list,cols,height,pics){
+  const c=el("canvas"), W=1080, M=40, G=24, cw=(W-2*M-(cols-1)*G)/cols, ph=cw*1.5, cell=ph+70;
+  c.width=W;c.height=height||Math.round(110+Math.ceil(list.length/cols)*(cell+G)+M);
+  const g=c.getContext("2d");g.fillStyle="#f5f2ec";g.fillRect(0,0,W,c.height);g.textBaseline="top";
+  const fit=(text,w)=>{if(g.measureText(text).width<=w)return text;while(text&&g.measureText(text+"…").width>w)text=text.slice(0,-1);return text+"…"};
+  g.fillStyle="#1d1b18";g.font="bold 48px system-ui,sans-serif";g.fillText(fit(title,W-2*M),M,M);
+  list.forEach((f,i)=>{
+    const x=M+(i%cols)*(cw+G), y=110+Math.floor(i/cols)*(cell+G), img=pics.get(f);
+    g.fillStyle="#e4ddcf";g.fillRect(x,y,cw,ph);
+    if(img){const k=Math.max(cw/img.width,ph/img.height), w=cw/k, h=ph/k;g.drawImage(img,(img.width-w)/2,(img.height-h)/2,w,h,x,y,cw,ph)}
+    else{ // the title stands in for the poster
+      g.fillStyle="#756e62";g.font="bold 24px system-ui,sans-serif";
+      const lines=[""];for(const word of f.title.split(" ")){const t=(lines.at(-1)+" "+word).trim();if(g.measureText(t).width>cw-20&&lines.at(-1))lines.push(word);else lines[lines.length-1]=t}
+      lines.slice(0,6).forEach((l,n)=>g.fillText(fit(l,cw-20),x+10,y+ph/2-lines.length*15+n*30));
+    }
+    g.fillStyle="#1d1b18";g.font="bold 22px system-ui,sans-serif";g.fillText(fit(f.title,cw),x,y+ph+10);
+    g.fillStyle="#756e62";g.font="18px system-ui,sans-serif";g.fillText(fit([f.year||"",f.director].filter(Boolean).join(" · "),cw),x,y+ph+40);
+  });
+  return c;
+}
+const jpeg=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("the picture is too large")),"image/jpeg",.9));
+/* an A4 PDF with one JPEG filling each page */
+function pdfOf(pages,w,h){
+  const enc=new TextEncoder(), parts=[], offsets=[];let size=0;
+  const add=x=>{const b=typeof x==="string"?enc.encode(x):x;parts.push(b);size+=b.length};
+  const obj=(n,...body)=>{offsets[n]=size;add(n+" 0 obj\n");body.forEach(add);add("\nendobj\n")};
+  add("%PDF-1.4\n");
+  obj(1,"<</Type/Catalog/Pages 2 0 R>>");
+  obj(2,`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((p,i)=>3+i*3+" 0 R").join(" ")}]>>`);
+  pages.forEach((jpg,i)=>{
+    const n=3+i*3, draw=`q 595 0 0 842 0 0 cm /P Do Q`;
+    obj(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</P ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);
+    obj(n+1,`<</Length ${draw.length}>>\nstream\n${draw}\nendstream`);
+    obj(n+2,`<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`,jpg,"\nendstream");
+  });
+  const start=size, n=offsets.length;
+  add(`xref\n0 ${n}\n0000000000 65535 f \n`+offsets.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size ${n}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(parts,{type:"application/pdf"});
+}
+async function makeFile(sel,kind){
+  const name=sel.name.replace(/[^\p{L}\p{N} _.-]+/gu,"").trim()||"selection", pics=await pictures(sel.films), n=sel.films.length;
+  if(kind==="shareImage"){
+    const cols=n<=4?2:n<=9?3:n<=80?4:6;
+    return new File([await jpeg(sheet(sel.name,sel.films,cols,0,pics))],name+".jpg",{type:"image/jpeg"});
+  }
+  const pages=[];
+  for(let i=0;i<n;i+=12){const c=sheet(sel.name,sel.films.slice(i,i+12),4,1528,pics);pages.push(new Uint8Array(await(await jpeg(c)).arrayBuffer()))}
+  return new File([pdfOf(pages,1080,1528)],name+".pdf",{type:"application/pdf"});
+}
+/* hand a file to the phone; true unless it needs one more tap */
+async function handOver(file){
+  if(downloads){try{await downloads.save({filename:file.name,data:file});say("Saved.")}catch{say("Saving was cancelled or failed.")}return true}
+  if(hosted()){say("Files can't be saved from here.");return true}
+  if(navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file]});return true}
+    catch(e){if(e.name==="AbortError")return true;if(e.name==="NotAllowedError")return false}
+  }
+  const a=el("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();return true;
+}
+for(const kind of ["shareImage","sharePdf"])$(kind).onclick=async()=>{
+  const b=$(kind);
+  if(ready_?.kind===kind){const file=ready_.file;ready_=null;b.textContent=SHARE_LABELS[kind];await handOver(file);return}
+  const sel=openSelection();if(!sel.films.length)return;
+  b.disabled=true;b.classList.add("busy");b.textContent="Preparing…";
+  try{
+    await nextFrame();
+    const file=await makeFile(sel,kind);
+    if(await handOver(file))b.textContent=SHARE_LABELS[kind];
+    else{ready_={kind,file};b.textContent="Ready: tap to share"} // phones only share straight after a tap
+  }catch(e){say("Could not make the file: "+e.message);b.textContent=SHARE_LABELS[kind]}
+  b.disabled=false;b.classList.remove("busy");
+};
+$("shareText").onclick=async()=>{
+  const text=asText(openSelection());
+  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(text);say("List copied.")}
+  catch{const o=$("selText");o.hidden=false;o.value=text;o.select();say("Copy the text in the box.")}
+};
 
 /* ---------- settings ---------- */
 function buildPrompt(){
