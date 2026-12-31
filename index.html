@@ -56,6 +56,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .round{width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center}
 #swipe .round{position:absolute;top:10px;right:10px;z-index:1}
 .similarLeft{position:absolute;top:14px;left:10px;z-index:1;display:flex;gap:6px;max-width:calc(100% - 70px);padding:5px 12px;border-radius:99px;background:#6b4fbb;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}
+#whyBanner{margin:8px 0;padding:10px 14px;border-radius:14px;background:#6b4fbb;color:#fff;font-weight:600;font-size:14px}
 .similarLeft span{overflow:hidden;text-overflow:ellipsis}
 .stamp{position:absolute;padding:2px 14px;border:4px solid;border-radius:10px;font-size:28px;font-weight:800;opacity:0;background:var(--card);white-space:nowrap}
 .stamp.yes{left:18px;top:22px;color:var(--yes);transform:rotate(-12deg)}
@@ -114,7 +115,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .corner .eye{width:40px;height:40px}
 #bSimilar{width:100%;margin-top:10px}.passRest{width:100%;margin-top:18px}
 .people{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.people button{padding:5px 11px;font-size:13px;border-radius:99px}.people .mute{margin-left:2px}
-#favs .chips{align-items:center}
+#favs .chips{flex-wrap:wrap;overflow:visible;align-items:center}#favs h4{margin:10px 0 0;font-size:13px}#favs .link{border:0;background:transparent;padding:4px 0;font-weight:600;box-shadow:none}
 .tile .quickAdd{position:absolute;top:4px;right:4px;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1b7a47;border-color:#1b7a47;color:#fff}
 </style>
 </head>
@@ -179,6 +180,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 
 <section id="filmView" hidden>
   <button id="bBack" class="iconed" data-icon="back">Back</button>
+  <p id="whyBanner" hidden></p>
   <div class="detailWrap">
     <div id="detail"></div>
     <div class="corner">
@@ -198,6 +200,8 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 
 <section id="recsView" hidden>
   <button id="bRecs" class="on" style="width:100%">Generate new recommendations</button>
+  <div class="sortRow"><span class="mute">Films from</span><select id="recYears" aria-label="How far back">
+    <option value="1">the last year</option><option value="2">the last 2 years</option><option value="3">the last 3 years</option><option value="5">the last 5 years</option><option value="10">the last 10 years</option><option value="20">the last 20 years</option><option value="0">any time</option></select></div>
   <p id="recsNote" class="mute"></p>
   <div id="favs"></div>
   <div id="recs" class="grid"></div>
@@ -450,10 +454,10 @@ function remembered(key,data){
   for(const[k,e]of cache){if(room<=ROOM)break;cache.delete(k);room-=e[2]} // oldest first
   saving||=setTimeout(saveCache,1500);
 }
-async function tmdb(path,params={}){
+async function tmdb(path,params={},age=WEEK){
   if(!/^\/(movie\/\d+(\/(recommendations|similar))?|person\/\d+\/movie_credits)$/.test(path))return ask(path,params);
   const key=path+(params.page>1?":"+params.page:""), had=cache.get(key);
-  if(had&&Date.now()-had[0]<WEEK)return had[1];
+  if(had&&Date.now()-had[0]<age)return had[1];
   if(!asking.has(key))asking.set(key,ask(path,params).then(d=>{const kept=slim(path,d);if(had){room-=had[2];cache.delete(key)}remembered(key,kept);return kept}).finally(()=>asking.delete(key)));
   return asking.get(key);
 }
@@ -919,6 +923,7 @@ function editor(f){
   return[state,flags,mine,tagList(f)];
 }
 function filmPage(){
+  paintWhy();
   const f=films[current]||extra.get(current);
   if(!f){if(current&&!$("filmView").hidden)$("bBack").onclick();return} // deleted
   $("title").textContent=f.title;
@@ -1151,29 +1156,41 @@ $("bBack").onclick=$("bBack2").onclick=()=>{if(pushed)window.history.back();else
 addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden||!$("personView").hidden)goBack()});
 
 /* ---------- new recommendations: recent films by my favourite directors and actors ---------- */
-const YEARS=5;
+const years=()=>+local.get("recYears",5); // 0 = any time
 const affinity=f=>1+(f.great?2:0)+(f.interesting?1:0);
 /* a favourite has at least two kept films worth 3 points or more (kept 1, great +2, interesting +1).
    With fewer than three such directors, directors of great films fill in. */
-function favourites(films_,creditsOf){
+function tallyPeople(films_,creditsOf){
   const tally={director:new Map(),actor:new Map()};
   for(const f of films_){
     const c=creditsOf(f);if(!c)continue;
     for(const [role,people] of [["director",c.d],["actor",c.c]])for(const [id,name] of people){
-      const p=tally[role].get(id)||{id,name,role,films:0,score:0,great:false};
-      p.films++;p.score+=affinity(f);p.great=p.great||f.great;tally[role].set(id,p);
+      const p=tally[role].get(name)||{id,name,role,films:0,score:0,great:false};
+      p.films++;p.score+=affinity(f);p.great=p.great||f.great;tally[role].set(name,p);
     }
   }
+  return tally;
+}
+const byWeight=m=>[...m.values()].sort((a,b)=>b.score-a.score||b.films-a.films||a.name.localeCompare(b.name));
+function favourites(tally){
   const pick=(role,max)=>{
-    const all=[...tally[role].values()].sort((a,b)=>b.score-a.score||b.films-a.films||a.name.localeCompare(b.name));
+    const all=byWeight(tally[role]);
     const top=all.filter(p=>p.films>=2&&p.score>=3);
     if(role==="director"&&top.length<3)top.push(...all.filter(p=>p.great&&!top.includes(p)).slice(0,3-top.length));
     return top.slice(0,max);
   };
   return[...pick("director",8),...pick("actor",10)];
 }
+/* everyone who could be followed, those in most of my films first */
+const poolOf=tally=>["director","actor"].flatMap(role=>[...tally[role].values()]
+  .filter(p=>role==="director"||p.films>1).sort((a,b)=>b.films-a.films||b.score-a.score||a.name.localeCompare(b.name)).slice(0,60));
+/* my changes to the followed list */
+const whoKey=p=>p.role+":"+norm(p.name);
+const choices=()=>{const c=local.get("recPeople",{});return{muted:{...c.muted},added:{...c.added}}};
+const followed=(auto,c=choices())=>[...auto.filter(p=>!c.muted[whoKey(p)]),...Object.entries(c.added).filter(([k])=>!c.muted[k]&&!auto.some(p=>whoKey(p)===k)).map(([,p])=>p)];
+const settings=()=>{const c=choices();return JSON.stringify([years(),Object.keys(c.muted).sort(),Object.keys(c.added).sort()])};
 let making=false, progress="";
-const storedRecs=()=>{const r=local.get("recs",null);return r&&{...r,list:r.list.map(x=>({...card(x),why:x.why}))}};
+const storedRecs=()=>{const r=local.get("recs",null);return r&&{...r,list:r.list.map(x=>({...card(x),why:x.why,by:x.by||[]}))}};
 async function inGroups(list,n,fn){for(let i=0;i<list.length;i+=n)await Promise.allSettled(list.slice(i,i+n).map(fn))}
 async function recentFromTmdb(){
   const kept=accepted().filter(f=>!textOnly(f)), cache=local.get("credits",{});let done=0;
@@ -1188,58 +1205,97 @@ async function recentFromTmdb(){
   });
   local.set("credits",cache);
   if(kept.length&&!done)throw new Error("TMDB didn't answer");
-  const people=favourites(kept,f=>cache[f.tmdb]);
-  const now=new Date(), today=now.toISOString().slice(0,10), since=(now.getFullYear()-YEARS)+today.slice(4);
+  const tally=tallyPeople(kept,f=>cache[f.tmdb]), people=favourites(tally), following=followed(people);
+  const now=new Date(), today=now.toISOString().slice(0,10), since=years()?(now.getFullYear()-years())+today.slice(4):"0";
   const found=new Map();let answered=0;
   progress="Looking up their recent films…";paintRecs();
-  await inGroups(people,6,async p=>{
-    const c=await tmdb(`/person/${p.id}/movie_credits`);answered++;
+  await inGroups(following,6,async p=>{
+    const id=p.id||(await tmdb("/search/person",{query:p.name})).results[0]?.id;if(!id)return;
+    const c=await tmdb(`/person/${id}/movie_credits`,{},864e5);answered++; // a day old at most: new releases
     const theirs=p.role==="director"?c.crew.filter(m=>m.job==="Director")
       :c.cast.filter(m=>!(m.order>7)&&!/\b(self|himself|herself)\b/i.test(m.character||""));
     for(const m of new Map(theirs.map(m=>[m.id,m])).values()){
       if(!(m.release_date>=since&&m.release_date<=today)||m.vote_count<10||m.genre_ids?.some(g=>g===99||g===10770))continue;
-      const x=found.get(m.id)||{m,pull:0,why:[]};x.pull+=p.score;x.why.push(p.name);found.set(m.id,x);
+      const x=found.get(m.id)||{m,pull:0,why:[],by:[]};x.pull+=p.score||1;x.why.push(p.name);x.by.push({name:p.name,role:p.role});found.set(m.id,x);
     }
   });
-  if(people.length&&!answered)throw new Error("TMDB didn't answer");
-  const list=[...found.values()].map(x=>({title:x.m.title,year:yearOf(x.m),tmdb:x.m.id,poster:posterUrl(x.m.poster_path),vote:weighted(x.m),why:x.why.slice(0,2).join(", "),pull:x.pull}))
+  if(following.length&&!answered)throw new Error("TMDB didn't answer");
+  const list=[...found.values()].map(x=>({title:x.m.title,year:yearOf(x.m),tmdb:x.m.id,poster:posterUrl(x.m.poster_path),vote:weighted(x.m),why:x.why.slice(0,2).join(", "),by:x.by,pull:x.pull}))
     .filter(f=>!findFilm(clean({...f,v:VERSION})))
     .sort((a,b)=>b.pull-a.pull||b.vote-a.vote).slice(0,60);
-  return{people,list};
+  return{people,pool:poolOf(tally),list};
 }
 async function recentFromClaude(){
   const year=new Date().getFullYear();
-  const got=await sample.json(`From the films I kept, work out my favourite directors and actors (people with several of them, especially ones marked great or interesting). Then list up to 40 of their feature films released from ${year-YEARS} on. Only films you are sure exist.
+  const c=choices(), names=o=>Object.values(o).map(p=>p.name), since=years()?year-years():0;
+  const tally=tallyPeople(accepted(),f=>({d:namesOf(f).map(p=>[0,p.name]),c:[]}));
+  const got=await sample.json(`From the films I kept, work out my favourite directors and actors (people with several of them, especially ones marked great or interesting). Then list up to 40 of their feature films${since?` released from ${since} on`:""}. Only films you are sure exist.
+Also follow: ${JSON.stringify(names(c.added))}. Never use: ${JSON.stringify(names(c.muted))}.
 My films: ${JSON.stringify(accepted().slice(-150).map(f=>f.title+" ("+f.year+")"+(f.great?" [great]":"")+(f.interesting?" [interesting]":"")))}
 Do not include: ${JSON.stringify(Object.values(films).map(f=>f.title).slice(-600))}
 Reply with only JSON: {"directors":["name"],"actors":["name"],"films":[{"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence","runtime":0,"why":"the favourite person in it"}]}`);
   const people=["director","actor"].flatMap(role=>strings(got?.[role+"s"]).map(name=>({id:0,name,role})));
-  const list=(Array.isArray(got?.films)?got.films:[]).filter(x=>x?.title&&+x.year>=year-YEARS&&!findFilm(clean({...x,v:VERSION}))).map(x=>({...card(x),why:String(x.why||"")}));
-  return{people,list};
+  const list=(Array.isArray(got?.films)?got.films:[]).filter(x=>x?.title&&+x.year>=since&&!findFilm(clean({...x,v:VERSION}))).map(x=>({...card(x),why:String(x.why||""),by:people.filter(p=>String(x.why||"").includes(p.name)).map(p=>({name:p.name,role:p.role}))}));
+  for(const p of people)p.films=tally[p.role].get(p.name)?.films;
+  return{people,pool:poolOf(tally),list};
 }
 async function makeRecs(){
   if(making||!ready)return;
   if(!sample&&!useTmdb()){say(hosted()?"Recommendations can't be made here.":"Add a TMDB key in Settings first.");return}
   if(!accepted().length){say("Keep some films first.");return}
-  making=true;progress="Looking at your films…";paintRecs();
+  making=true;outcome="";progress="Looking at your films…";paintRecs();
+  const before=storedRecs(), seen=new Set(before?.list.map(idOf)), used=settings();
   try{
-    const r=await(useTmdb()?recentFromTmdb():recentFromClaude());
-    local.set("recs",{...r,at:Date.now()});bulk=null;say(r.list.length+" recommendations");
+    const [r]=await Promise.all([useTmdb()?recentFromTmdb():recentFromClaude(),new Promise(done=>setTimeout(done,700))]); // long enough to be seen
+    local.set("recs",{...r,at:Date.now(),used});bulk=null;
+    const fresh=r.list.filter(f=>!seen.has(idOf(clean({...f,v:VERSION})))).length;
+    outcome=!before?r.list.length+(r.list.length===1?" recommendation":" recommendations"):fresh?fresh+" new since last time":"Checked again: nothing new since last time";
+    say(outcome);
   }catch(e){say("Could not make recommendations: "+(e.message||e.code))}
   making=false;paintRecs();
+  if(outcome){const b=$("bRecs");b.textContent="✓ "+outcome;setTimeout(()=>{if(!making)b.textContent=GENERATE},3000)}
+}
+const GENERATE="Generate new recommendations";
+let outcome="", editPeople=false;
+function paintPeople(r){
+  const c=choices(), redo=()=>{const y=scrollY;paintRecs();scrollTo(0,y)};
+  const change=fn=>()=>{const next=choices();fn(next);local.set("recPeople",next);redo()};
+  const following=followed(r?.people||[],c), taken=new Set(following.map(whoKey));
+  const label=p=>p.name+(p.films?" · "+p.films:"");
+  const group=(title,people,make)=>{
+    if(!people.length)return[];
+    const row=el("div",null,"chips");row.append(...people.map(make));
+    return[el("h4",title,"mute"),row];
+  };
+  const edit=el("button",editPeople?"Done":"Edit followed people","link");edit.onclick=()=>{editPeople=!editPeople;redo()};
+  const nodes=[];
+  for(const role of ["director","actor"]){
+    const title=role==="director"?"Directors":"Actors";
+    nodes.push(...group(title,following.filter(p=>p.role===role),p=>editPeople
+      ?chip("✕ "+label(p),true,change(n=>{delete n.added[whoKey(p)];if((r?.people||[]).some(x=>whoKey(x)===whoKey(p)))n.muted[whoKey(p)]=p}))
+      :chip(p.name,false,()=>openPerson(p))));
+    if(!editPeople)continue;
+    const others=(r?.pool||[]).filter(p=>p.role===role&&!taken.has(whoKey(p))&&!c.muted[whoKey(p)]).slice(0,15);
+    nodes.push(...group("Suggested "+title.toLowerCase()+", by films you kept",others,p=>chip("+ "+label(p),false,change(n=>n.added[whoKey(p)]=p))));
+    nodes.push(...group("Muted "+title.toLowerCase(),Object.values(c.muted).filter(p=>p.role===role),p=>{
+      const b=chip(label(p),false,change(n=>delete n.muted[whoKey(p)]));b.classList.add("not");b.setAttribute("aria-label","Follow "+p.name+" again");return b;
+    }));
+  }
+  $("favs").replaceChildren(...(r?[edit]:[]),...nodes);
 }
 function paintRecs(){
   if($("recsView").hidden)return;
   const r=storedRecs();
-  $("bRecs").disabled=making;
-  const list=r?r.list.filter(f=>!findFilm(f)):[];
-  $("recsNote").textContent=making?progress:!r?"Finds films from the last "+YEARS+" years by the directors and actors you keep coming back to."
-    :!r.people.length?"No favourites yet: keep at least two films by the same person, or mark a film great."
-    :list.length?list.length+" films, made "+new Date(r.at).toLocaleDateString():"Nothing left to check. Generate again later.";
-  const names=role=>(r?.people||[]).filter(p=>p.role===role);
-  $("favs").replaceChildren(...["director","actor"].filter(role=>names(role).length).map(role=>{
-    const row=el("div",null,"chips");row.append(el("span",role==="director"?"Directors":"Actors","mute"),...names(role).map(p=>chip(p.name,false,()=>openPerson(p))));return row;
-  }));
+  $("bRecs").disabled=making;if(making)$("bRecs").textContent="Generating…";else if(!outcome)$("bRecs").textContent=GENERATE;
+  $("recYears").value=years();
+  const c=choices();
+  const list=r?r.list.filter(f=>!findFilm(f)&&!(f.by.length&&f.by.every(p=>c.muted[whoKey(p)]))):[];
+  const stale=r&&r.used!==settings();
+  $("recsNote").textContent=making?progress:!r?"Finds films by the directors and actors you keep coming back to."
+    :stale?"Tap Generate to apply your changes."
+    :!followed(r.people,c).length?"No favourites yet: keep at least two films by the same person, or mark a film great."
+    :list.length?list.length+(list.length===1?" film":" films")+", checked "+new Date(r.at).toLocaleString([],{dateStyle:"short",timeStyle:"short"}):"Nothing left to check. Generate again later.";
+  paintPeople(r);
   $("recs").replaceChildren(...list.map(f=>{
     const t=tile({f,fresh:true,quick:true});
     t.querySelector(".open span:last-child").textContent=[f.title,f.year,f.why].filter(Boolean).join(" · ");
@@ -1256,7 +1312,19 @@ function paintRecs(){
   $("recsMore").replaceChildren(...(more?[more]:[]));
 }
 function recsPage(){paintRecs()}
+/* on a film opened from the recommendations: who brought it there */
+function paintWhy(){
+  const r=fromView==="recsView"&&storedRecs(), f=films[current]||extra.get(current);
+  const hit=r&&f&&r.list.find(x=>idOf(x)===current||(x.tmdb&&x.tmdb===f.tmdb));
+  $("whyBanner").hidden=!hit;if(!hit)return;
+  let by=hit.by;
+  if(!by.length)by=String(hit.why||"").split(", ").filter(Boolean).map(name=>({name,role:r.people.find(p=>p.name===name)?.role})); // lists made earlier
+  const known=p=>[...r.people,...Object.values(choices().added)].find(x=>x.name===p.name&&(!p.role||x.role===p.role));
+  const who=by.map(p=>{const n=known(p)?.films;return(p.role?p.role+" ":"")+p.name+(n?" ("+n+(n===1?" film":" films")+" you kept)":"")});
+  $("whyBanner").textContent=who.length?"Recommended for "+who.join(" and "):"Recommended from the people you follow";
+}
 $("bRecs").onclick=makeRecs;
+$("recYears").onchange=()=>{local.set("recYears",+$("recYears").value);outcome="";paintRecs()};
 
 /* ---------- list ---------- */
 const FILTERS={"great":f=>f.status!=="no"&&f.great,"interesting":f=>f.status!=="no"&&f.interesting,"to watch":f=>f.status==="yes"&&f.watch,"manual picks":f=>f.status!=="no"&&f.seed,"pass":f=>f.status==="dunno","never":f=>f.status==="no"};
