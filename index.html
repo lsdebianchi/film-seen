@@ -1513,7 +1513,7 @@ const TITLES={swipeView:"Find",recsView:"New recommendations",seenView:"List",wa
 function show(view){
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
-  $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";$("bFilter").hidden=view!=="swipeView"&&view!=="exploreView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
+  $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";$("bFilter").hidden=view!=="swipeView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
   if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="recsView")recsPage();if(view==="watchView"){watchList();enrich()}
   if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();if(view==="personView")personPage();
   scrollTo(0,0);bar.classList.remove("away");lastY=0;
