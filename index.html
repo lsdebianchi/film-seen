@@ -424,10 +424,40 @@ function drop(f){delete films[idOf(f)];persist(store.del(f))}
 
 /* ---------- TMDB ---------- */
 const useTmdb=()=>!hosted()&&!!local.get("tmdbKey","");
-async function tmdb(path,params={}){
+async function ask(path,params){
   const r=await fetch("https://api.themoviedb.org/3"+path+"?"+new URLSearchParams({api_key:local.get("tmdbKey",""),...params}));
   if(!r.ok) throw new Error(r.status===401?"TMDB rejected the key":"TMDB error "+r.status);return r.json();
 }
+/* films, cast and similar lists are saved for a week, keeping only the fields the app reads */
+const WEEK=7*864e5, ROOM=1e6; // characters of storage the cache may take
+const pickKeys=(o,keys)=>Object.fromEntries(keys.split(" ").filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
+const listed=m=>pickKeys(m,"id title release_date poster_path vote_average vote_count genre_ids job character order");
+const directing=a=>(a||[]).filter(p=>p.job==="Director");
+function slim(path,d){
+  if(/\/(recommendations|similar)$/.test(path))return{results:(d.results||[]).map(listed)};
+  if(path.startsWith("/person/"))return{crew:directing(d.crew).map(listed),cast:(d.cast||[]).map(listed)};
+  return{...pickKeys(d,"id title release_date poster_path imdb_id overview runtime vote_average vote_count"),genres:(d.genres||[]).map(g=>({name:g.name})),
+    keywords:{keywords:(d.keywords?.keywords||[]).slice(0,8).map(k=>({name:k.name}))},
+    credits:{crew:directing(d.credits?.crew).map(p=>pickKeys(p,"id name job")),cast:(d.credits?.cast||[]).slice(0,5).map(p=>pickKeys(p,"id name"))}};
+}
+const cache=new Map(Object.entries(local.get("tmdbCache",{})).filter(([,e])=>Date.now()-e[0]<WEEK)), asking=new Map();
+let room=[...cache.values()].reduce((n,e)=>n+e[2],0), saving;
+function saveCache(){clearTimeout(saving);saving=0;local.set("tmdbCache",Object.fromEntries(cache))}
+addEventListener("pagehide",()=>{if(saving)saveCache()});
+function remembered(key,data){
+  const size=JSON.stringify(data).length+key.length;
+  cache.set(key,[Date.now(),data,size]);room+=size;
+  for(const[k,e]of cache){if(room<=ROOM)break;cache.delete(k);room-=e[2]} // oldest first
+  saving||=setTimeout(saveCache,1500);
+}
+async function tmdb(path,params={}){
+  if(!/^\/(movie\/\d+(\/(recommendations|similar))?|person\/\d+\/movie_credits)$/.test(path))return ask(path,params);
+  const key=path+(params.page>1?":"+params.page:""), had=cache.get(key);
+  if(had&&Date.now()-had[0]<WEEK)return had[1];
+  if(!asking.has(key))asking.set(key,ask(path,params).then(d=>{const kept=slim(path,d);if(had){room-=had[2];cache.delete(key)}remembered(key,kept);return kept}).finally(()=>asking.delete(key)));
+  return asking.get(key);
+}
+const movieData=id=>tmdb("/movie/"+id,{append_to_response:"credits,keywords"});
 const yearOf=m=>+(m.release_date||"").slice(0,4);
 const posterUrl=p=>p?"https://image.tmdb.org/t/p/w342"+p:"";
 async function search(f){
@@ -438,17 +468,17 @@ async function search(f){
 /* audience rating out of 10, pulled toward average when few people voted */
 const weighted=m=>m.vote_count?Math.round((m.vote_count*m.vote_average+500*6.5)/(m.vote_count+500)*10)/10:0;
 /* Metascore from OMDb, remembered so each film is asked for once */
-let omdbBroken=false;
+let omdbBroken=false, omdbOut=false;
 async function omdb(imdb){
   const r=await fetch("https://www.omdbapi.com/?"+new URLSearchParams({apikey:local.get("omdbKey",""),i:imdb}));
-  const j=await r.json();if(j.Response==="False"&&/key|limit/i.test(j.Error||""))throw new Error(j.Error);return +j.Metascore||0;
+  const j=await r.json();if(j.Response==="False"&&/key|limit/i.test(j.Error||"")){omdbOut=true;throw new Error(j.Error)}return +j.Metascore||0;
 }
 async function addScores(list){
   if(!local.get("omdbKey",""))return;
   const seen=local.get("metascores",{});let error="";
   await Promise.all(list.map(async f=>{
     if(!f.imdb)return;
-    if(seen[f.imdb]==null){try{seen[f.imdb]=await omdb(f.imdb)}catch(e){error=e.message;return}}
+    if(seen[f.imdb]==null){if(omdbOut)return;try{seen[f.imdb]=await omdb(f.imdb)}catch(e){error=e.message;return}}
     f.meta=seen[f.imdb];
   }));
   local.set("metascores",seen);
@@ -457,7 +487,7 @@ async function addScores(list){
 const points=f=>f.meta||f.vote*10;
 const scoreText=f=>f.meta?"Metascore "+f.meta:f.vote?"TMDB "+f.vote:"";
 async function details(id){
-  const m=await tmdb("/movie/"+id,{append_to_response:"credits,keywords"});
+  const m=await movieData(id);
   return{title:m.title,year:yearOf(m),director:m.credits.crew.filter(c=>c.job==="Director").map(c=>c.name).join(", "),
     genres:m.genres.map(g=>g.name.toLowerCase()),themes:m.keywords.keywords.slice(0,8).map(k=>k.name),hook:m.overview,poster:posterUrl(m.poster_path),tmdb:m.id,imdb:m.imdb_id,vote:weighted(m),runtime:m.runtime||-1,date:m.release_date||"-"};
 }
@@ -481,28 +511,29 @@ function sharedGenres(list){
   return TMDB_GENRES.filter(g=>list.every(f=>of(f).includes(g)));
 }
 const weight=f=>(f.great?3:f.watch?.8:1.5)+(f.interesting?.3:0);
-const recCache=new Map();
 async function recsFor(f,page=1){
   let id=f.tmdb;
   if(!id){const hit=await search(f);if(!hit)return[];id=f.tmdb=hit.id;f.poster=f.poster||posterUrl(hit.poster_path);if(films[idOf(f)]===f)put(f)}
-  const key=id+":"+page;
-  if(!recCache.has(key))recCache.set(key,(await tmdb(`/movie/${id}/recommendations`,{page})).results);
-  return recCache.get(key);
+  return(await tmdb(`/movie/${id}/recommendations`,{page})).results;
 }
 /* kept films (or only the filter's films) decide the candidates; the score decides the order */
 async function fromTmdb(){
-  const only=filtering()?seedFilms():null;
-  const seeds=(only||accepted()).filter(f=>f.year).map(f=>({f,r:Math.random()**(1/weight(f))})).sort((a,b)=>b.r-a.r).slice(0,15).map(x=>x.f);
-  const calls=seeds.flatMap(f=>(only?[1,2]:[1]).map(page=>({f,page})));
+  const picks=filtering()?seedFilms():null;
+  const seeds=(picks||accepted()).filter(f=>f.year).map(f=>({f,r:Math.random()**(1/weight(f))})).sort((a,b)=>b.r-a.r).slice(0,15).map(x=>x.f);
+  const calls=seeds.flatMap(f=>(picks?[1,2]:[1]).map(page=>({f,page})));
   const lists=await Promise.allSettled(calls.map(c=>recsFor(c.f,c.page))), taste=new Map();
   lists.forEach((l,n)=>l.value?.forEach((m,i)=>{const s=taste.get(m.id)||{m,v:0};s.v+=weight(calls[n].f)*(1-i/40)/calls[n].page;taste.set(m.id,s)}));
-  const [votes,average]=only?[100,6.3]:[300,6.8];
-  const close=[...taste.values()].filter(s=>s.m.vote_count>=votes&&s.m.vote_average>=average&&freshMovie(s.m)).sort((a,b)=>b.v-a.v).slice(0,only?60:40).map(s=>s.m);
-  const acclaimed=only?[]:(await tmdb("/discover/movie",{sort_by:"vote_average.desc","vote_count.gte":2000,page:1+Math.floor(Math.random()*8)})).results
+  const [votes,average]=picks?[100,6.3]:[300,6.8];
+  const close=[...taste.values()].filter(s=>s.m.vote_count>=votes&&s.m.vote_average>=average&&freshMovie(s.m)).sort((a,b)=>b.v-a.v).slice(0,picks?60:40).map(s=>s.m);
+  const acclaimed=picks?[]:(await tmdb("/discover/movie",{sort_by:"vote_average.desc","vote_count.gte":2000,page:1+Math.floor(Math.random()*8)})).results
     .filter(m=>freshMovie(m)&&!close.some(b=>b.id===m.id)).slice(0,close.length<20?20:8);
-  let found=await detailsAll([...close,...acclaimed]);
-  const must=only?sharedGenres(only):[];
-  if(must.length)found=found.filter(f=>must.every(g=>f.genres.some(x=>(ALIAS[x]||x)===g)));
+  const must=picks?sharedGenres(picks):[], fits=f=>must.every(g=>f.genres.some(x=>(ALIAS[x]||x)===g));
+  const candidates=[...close,...acclaimed];let found=[];
+  if(local.get("omdbKey","")&&!omdbOut)found=(await detailsAll(candidates)).filter(fits);
+  else{ // the list already has the ratings: go down it until there are enough
+    candidates.sort((a,b)=>weighted(b)-weighted(a));
+    for(let i=0;found.length<24&&i<candidates.length;){const n=Math.max(8,24-found.length);found.push(...(await detailsAll(candidates.slice(i,i+n))).filter(fits));i+=n}
+  }
   await addScores(found);
   return found.sort((a,b)=>points(b)-points(a)).slice(0,24);
 }
@@ -517,6 +548,14 @@ const describe=f=>f.title+" ("+f.year+"; "+[...f.genres,...f.themes].slice(0,6).
 const fromClaude=()=>filtering()?askClaude(`Suggest 25 real feature films guided only by the films below: share what they have in common (genre, form, themes, tone). Favour the highest critic scores (Metacritic), best first.
 Films: ${JSON.stringify(seedFilms().map(describe))}`):askClaude(`Suggest 25 real feature films this person would probably love, favouring the highest critic scores (Metacritic), best first.
 Films they value: ${JSON.stringify(accepted().slice(-80).map(f=>f.title+(f.great?" (great)":"")))}`);
+async function similarFromClaude(f,again){
+  const all=local.get("similarClaude",{}), key=idOf(f), had=all[key];
+  if(!again&&had&&Date.now()-had[0]<WEEK)return had[1];
+  const list=await askClaude(`Suggest 12 real feature films similar to "${f.title}" (${f.year}).`);
+  delete all[key];all[key]=[Date.now(),list];
+  local.set("similarClaude",Object.fromEntries(Object.entries(all).slice(-40)));
+  return list;
+}
 function addToQueue(list,front){
   const add=[];
   list.map(card).forEach(f=>{if(f.title&&!known(f)&&!queued(f)&&!add.some(x=>idOf(x)===idOf(f)))add.push(f)});
@@ -576,7 +615,10 @@ async function addSimilar(f){
       let res=(await tmdb(`/movie/${id}/recommendations`)).results;
       if(!res.length)res=(await tmdb(`/movie/${id}/similar`)).results;
       list=await detailsAll(res.filter(freshMovie).slice(0,12));
-    }else list=await askClaude(`Suggest 12 real feature films similar to "${f.title}" (${f.year}).`);
+    }else{
+      list=await similarFromClaude(f);
+      if(!list.map(card).some(x=>!known(x)&&!queued(x)))list=await similarFromClaude(f,true); // all used up
+    }
     const add=addToQueue(list,true);add.forEach(x=>x.from=f.title);keep(add); // from: counted on the card
     say(add.length?add.length+(add.length===1?" film":" films")+" from "+f.title+" added to the find queue":"No new films from "+f.title+" for the find queue.");
   }catch(e){say("Could not fill the find queue: "+(e.message||e.code))}
@@ -976,7 +1018,7 @@ function peopleRow(id,f){
   if(useTmdb())(async()=>{
     try{
       const tid=f.tmdb||(await search(f))?.id;if(!tid)return;
-      const c=await tmdb(`/movie/${tid}/credits`);
+      const c=(await movieData(tid)).credits;
       const found={directors:c.crew.filter(p=>p.job==="Director").map(p=>({id:p.id,name:p.name,role:"director"})),cast:c.cast.slice(0,4).map(p=>({id:p.id,name:p.name,role:"actor"}))};
       credits.set(id,found);paint(found);
     }catch{}
@@ -1048,7 +1090,7 @@ async function fetchNew(f){
       if(!res.length)res=(await tmdb(`/movie/${tid}/similar`)).results;
       entry.list=(await detailsAll(res.filter(m=>!known({title:m.title,year:yearOf(m),tmdb:m.id})).slice(0,18))).map(card);
       await addScores(entry.list);
-    }else entry.list=(await askClaude(`Suggest 12 real feature films similar to "${f.title}" (${f.year}).`)).map(card).filter(x=>x.title&&x.year);
+    }else entry.list=(await similarFromClaude(f)).map(card).filter(x=>x.title&&x.year);
   }catch(e){entry.error=e.message||e.code;setTimeout(()=>newLike.delete(id),5000)}
   entry.loading=false;
   if(current===id&&!$("filmView").hidden)similarList(films[id]||extra.get(id));
@@ -1139,7 +1181,7 @@ async function recentFromTmdb(){
     let id=f.tmdb;
     if(!id){const hit=await search(f);if(!hit)return;id=f.tmdb=hit.id;put(f)}
     if(!cache[id]){
-      const c=await tmdb(`/movie/${id}/credits`);
+      const c=(await movieData(id)).credits;
       cache[id]={d:c.crew.filter(p=>p.job==="Director").map(p=>[p.id,p.name]),c:c.cast.slice(0,5).map(p=>[p.id,p.name])};
     }
     progress=`Reading your films… ${++done} of ${kept.length}`;paintRecs();
@@ -1527,7 +1569,7 @@ $("file").onchange=async e=>{
   e.target.value="";
 };
 $("bOkey").onclick=async()=>{
-  local.set("omdbKey",$("okey").value.trim());omdbBroken=false;dry=false;
+  local.set("omdbKey",$("okey").value.trim());omdbBroken=omdbOut=false;dry=false;
   if(!$("okey").value.trim()){say("Key removed.");return}
   say("Checking the key…",true);
   try{await omdb("tt0133093");say("Key works. Tap Refill find queue on Find.")}catch(e){say("That key didn't work: "+e.message)}
