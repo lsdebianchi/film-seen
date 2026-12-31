@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My Films</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Films">
+<meta name="theme-color" content="#f5f2ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon.png">
 <meta name="claude:search" content="A personal catalogue of films worth recommending. Swipe cards to keep, save to watch, skip or reject them, star the great ones, then explore them as a poster grid.">
 <style>
 :root{--bg:#f5f2ec;--card:#fff;--ink:#1d1b18;--mute:#756e62;--line:#e4ddcf;--yes:#1f8f55;--no:#c8432f;--gold:#b7791f;--blue:#2a7fc1;--shadow:0 8px 28px rgba(40,30,10,.10)}
@@ -273,8 +278,9 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
   </div>
   <div class="card panel">
     <h3>Backup</h3>
-    <div class="row"><button id="bJson">Export JSON</button><button id="bCsv">Export CSV</button></div>
-    <p class="mute">Import a JSON backup:</p><input type="file" id="file" accept=".json,application/json">
+    <div class="row"><button id="bJson">Export full backup</button><button id="bCsv">Export CSV</button></div>
+    <p class="mute">The backup holds your films, selections and lists, not your API keys.</p>
+    <p class="mute">Import a backup:</p><input type="file" id="file" accept=".json,application/json">
   </div>
   <div id="tmdbBox" class="card panel" hidden>
     <h3>TMDB key</h3>
@@ -628,7 +634,7 @@ async function more(auto){
     const add=outdated?[]:addToQueue(list,auto!==true?"after":"ahead");
     if(!outdated)dry=add.length<3;
     if(!outdated){
-      if(add.length)say("Find queue regenerated with "+add.length+(add.length===1?" new title":" new titles"));
+      if(add.length&&$("msg").textContent.startsWith("Imported"));else if(add.length)say("Find queue regenerated with "+add.length+(add.length===1?" new title":" new titles"));
       else if(auto!==true)say("No new titles for the find queue this time.");
     }
   }catch(e){say("Could not fill the find queue: "+(e.message||e.code))}
@@ -1902,7 +1908,14 @@ async function exportFile(filename,data){
   if(hosted()){say("Downloads are unavailable here.");return}
   const a=el("a");a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();
 }
-$("bJson").onclick=()=>exportFile("films.json",JSON.stringify(Object.values(films),null,1));
+/* everything but the API keys and what can be fetched again */
+const KEPT=["selections","recPeople","recYears","recs","claudeList","claudeStamp","inbox","findMode","explore","watchFilters"];
+$("bJson").onclick=async()=>{
+  const settings=Object.fromEntries(KEPT.map(k=>[k,local.get(k,null)]).filter(([,v])=>v!=null));
+  const data=JSON.stringify({app:"my-films",at:Date.now(),films:Object.values(films),settings});
+  if(hosted())return exportFile("my-films-backup.json",data);
+  await handOver(new File([data],"my-films-backup.json",{type:"application/json"})); // a Home Screen app saves through the share sheet
+};
 $("bCsv").onclick=()=>{
   const cell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
   const yes=v=>v?"yes":"";
@@ -1911,9 +1924,23 @@ $("bCsv").onclick=()=>{
 };
 $("file").onchange=async e=>{
   if(!ready)return;
-  try{const data=JSON.parse(await e.target.files[0].text());
-    for(const x of data){if(x?.title)put(clean(x))}
-    queue=queue.filter(f=>!known(f));redraw();say("Imported "+data.length+" films.");
+  try{
+    const data=JSON.parse(await e.target.files[0].text()), list=Array.isArray(data)?data:data.films; // older backups are just the films
+    const got=list.filter(x=>x?.title).map(clean), settings=data.settings||{};
+    for(const k of KEPT){
+      if(settings[k]==null)continue;
+      if(k!=="selections"){local.set(k,settings[k]);continue}
+      const added=settings[k].filter(x=>x?.id&&Array.isArray(x.films)); // keep selections made here
+      local.set(k,[...added,...selections().filter(x=>!added.some(y=>y.id===x.id))]);
+    }
+    const done="Imported "+got.length+" films.";
+    if(hosted()){
+      got.forEach(put);Object.assign(xf,filters("explore"));Object.assign(wf,filters("watchFilters"));
+      queue=queue.filter(f=>!known(f));redraw();say(done);
+    }else{ // save once, then start again from what was saved
+      for(const f of got)films[idOf(f)]=f;
+      await store.save();sessionStorage.setItem("imported",done);location.reload();
+    }
   }catch{say("That file is not a valid backup.")}
   e.target.value="";
 };
@@ -1938,6 +1965,7 @@ draw();
     inbox=local.get("inbox",[]).map(x=>x.from?{...card(x),from:x.from}:card(x)).filter(f=>!known(f));local.set("inbox",inbox);
     queue=[...inbox];addToQueue(SEED).forEach(f=>f.starter=true);
     ready=true;paintFilter();if(mode()!=="auto")syncFilter();draw();if(useTmdb())topUp();
+    const note=sessionStorage.getItem("imported");if(note){sessionStorage.removeItem("imported");say(note)}
   }catch(e){say(e.message||"Could not load your films. Reload to try again.",true)}
 })();
 </script>
