@@ -87,6 +87,14 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .tile .eye{display:flex;position:absolute;top:4px;right:4px;width:26px;height:26px;pointer-events:none}.tile .eye .ic{width:16px;height:16px}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
 .chips{scrollbar-width:none;margin:6px 0}.chips::-webkit-scrollbar{display:none}
+#bRecs:active{transform:scale(.97);opacity:.8}
+#bRecs.busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.full{position:fixed;inset:0;z-index:11;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 14px 80px}
+.full .fullHead{position:sticky;top:0;background:var(--bg);padding:10px 0 6px;z-index:1}.fullHead .row{justify-content:space-between;align-items:center;margin:0 0 8px}.fullHead h3{margin:0}
+.who{display:flex;width:100%;gap:8px;justify-content:space-between;align-items:center;margin-bottom:6px;text-align:left}.who small{display:block;color:var(--mute)}
+.who b{flex:none;font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid var(--line)}.who[aria-pressed=true] b{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.favHead{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.favHead h4{margin:0;font-size:13px}
 .sortRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}.sortRow select{width:auto;margin:0;padding:4px 0;border:0;background:transparent;color:inherit;font-size:16px;font-weight:600;text-align:right}
 .chips select{flex:none;width:auto;padding:4px 8px;font-size:16px;border-radius:99px}
 .chips button.not{border-color:var(--no);color:var(--no);text-decoration:line-through}
@@ -115,7 +123,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .corner .eye{width:40px;height:40px}
 #bSimilar{width:100%;margin-top:10px}.passRest{width:100%;margin-top:18px}
 .people{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.people button{padding:5px 11px;font-size:13px;border-radius:99px}.people .mute{margin-left:2px}
-#favs .chips{flex-wrap:wrap;overflow:visible;align-items:center}#favs h4{margin:10px 0 0;font-size:13px}#favs .link{border:0;background:transparent;padding:4px 0;font-weight:600;box-shadow:none}
+#favs .chips{flex-wrap:wrap;overflow:visible;align-items:center}#favs .link{border:0;background:transparent;padding:4px 0;font-weight:600;box-shadow:none}
 .tile .quickAdd{position:absolute;top:4px;right:4px;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1b7a47;border-color:#1b7a47;color:#fff}
 </style>
 </head>
@@ -135,6 +143,12 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <button data-v="watchView">To watch <span id="wanted"></span></button>
   <button data-v="moreView">Settings</button>
 </nav>
+<div id="who" class="full" hidden>
+  <div class="fullHead"><div class="row"><h3 id="whoTitle"></h3><button id="whoDone" class="on">Done</button></div>
+    <input id="whoQ" type="search" placeholder="Search a name…"></div>
+  <p id="whoNote" class="mute"></p>
+  <div id="whoList"></div>
+</div>
 <div id="addSheet" class="card sheet" hidden>
   <h3>Manual find</h3>
   <input id="aTitle" placeholder="Title"><div class="row"><input id="aYear" inputmode="numeric" placeholder="Year (optional)"></div>
@@ -1181,9 +1195,6 @@ function favourites(tally){
   };
   return[...pick("director",8),...pick("actor",10)];
 }
-/* everyone who could be followed, those in most of my films first */
-const poolOf=tally=>["director","actor"].flatMap(role=>[...tally[role].values()]
-  .filter(p=>role==="director"||p.films>1).sort((a,b)=>b.films-a.films||b.score-a.score||a.name.localeCompare(b.name)).slice(0,60));
 /* my changes to the followed list */
 const whoKey=p=>p.role+":"+norm(p.name);
 const choices=()=>{const c=local.get("recPeople",{});return{muted:{...c.muted},added:{...c.added}}};
@@ -1191,7 +1202,12 @@ const followed=(auto,c=choices())=>[...auto.filter(p=>!c.muted[whoKey(p)]),...Ob
 const settings=()=>{const c=choices();return JSON.stringify([years(),Object.keys(c.muted).sort(),Object.keys(c.added).sort()])};
 let making=false, progress="";
 const storedRecs=()=>{const r=local.get("recs",null);return r&&{...r,list:r.list.map(x=>({...card(x),why:x.why,by:x.by||[]}))}};
-async function inGroups(list,n,fn){for(let i=0;i<list.length;i+=n)await Promise.allSettled(list.slice(i,i+n).map(fn))}
+const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));
+async function inGroups(list,n,fn){for(let i=0;i<list.length;i+=n){await Promise.allSettled(list.slice(i,i+n).map(fn));await new Promise(r=>setTimeout(r))}}
+/* while generating: only the button and the line under it change */
+function paintBusy(){
+  const b=$("bRecs");b.disabled=true;b.classList.add("busy");b.textContent="Generating…";$("recsNote").textContent=progress;
+}
 async function recentFromTmdb(){
   const kept=accepted().filter(f=>!textOnly(f)), cache=local.get("credits",{});let done=0;
   await inGroups(kept,8,async f=>{
@@ -1201,14 +1217,14 @@ async function recentFromTmdb(){
       const c=(await movieData(id)).credits;
       cache[id]={d:c.crew.filter(p=>p.job==="Director").map(p=>[p.id,p.name]),c:c.cast.slice(0,5).map(p=>[p.id,p.name])};
     }
-    progress=`Reading your films… ${++done} of ${kept.length}`;paintRecs();
+    progress=`Reading your films… ${++done} of ${kept.length}`;paintBusy();
   });
   local.set("credits",cache);
   if(kept.length&&!done)throw new Error("TMDB didn't answer");
   const tally=tallyPeople(kept,f=>cache[f.tmdb]), people=favourites(tally), following=followed(people);
   const now=new Date(), today=now.toISOString().slice(0,10), since=years()?(now.getFullYear()-years())+today.slice(4):"0";
   const found=new Map();let answered=0;
-  progress="Looking up their recent films…";paintRecs();
+  progress="Looking up their recent films…";paintBusy();
   await inGroups(following,6,async p=>{
     const id=p.id||(await tmdb("/search/person",{query:p.name})).results[0]?.id;if(!id)return;
     const c=await tmdb(`/person/${id}/movie_credits`,{},864e5);answered++; // a day old at most: new releases
@@ -1223,7 +1239,7 @@ async function recentFromTmdb(){
   const list=[...found.values()].map(x=>({title:x.m.title,year:yearOf(x.m),tmdb:x.m.id,poster:posterUrl(x.m.poster_path),vote:weighted(x.m),why:x.why.slice(0,2).join(", "),by:x.by,pull:x.pull}))
     .filter(f=>!findFilm(clean({...f,v:VERSION})))
     .sort((a,b)=>b.pull-a.pull||b.vote-a.vote).slice(0,60);
-  return{people,pool:poolOf(tally),list};
+  return{people,list};
 }
 async function recentFromClaude(){
   const year=new Date().getFullYear();
@@ -1237,13 +1253,14 @@ Reply with only JSON: {"directors":["name"],"actors":["name"],"films":[{"title":
   const people=["director","actor"].flatMap(role=>strings(got?.[role+"s"]).map(name=>({id:0,name,role})));
   const list=(Array.isArray(got?.films)?got.films:[]).filter(x=>x?.title&&+x.year>=since&&!findFilm(clean({...x,v:VERSION}))).map(x=>({...card(x),why:String(x.why||""),by:people.filter(p=>String(x.why||"").includes(p.name)).map(p=>({name:p.name,role:p.role}))}));
   for(const p of people)p.films=tally[p.role].get(p.name)?.films;
-  return{people,pool:poolOf(tally),list};
+  return{people,list};
 }
 async function makeRecs(){
   if(making||!ready)return;
   if(!sample&&!useTmdb()){say(hosted()?"Recommendations can't be made here.":"Add a TMDB key in Settings first.");return}
   if(!accepted().length){say("Keep some films first.");return}
-  making=true;outcome="";progress="Looking at your films…";paintRecs();
+  making=true;outcome="";progress="Looking at your films…";paintBusy();
+  await nextFrame(); // show that the tap registered before any work starts
   const before=storedRecs(), seen=new Set(before?.list.map(idOf)), used=settings();
   try{
     const [r]=await Promise.all([useTmdb()?recentFromTmdb():recentFromClaude(),new Promise(done=>setTimeout(done,700))]); // long enough to be seen
@@ -1256,37 +1273,61 @@ async function makeRecs(){
   if(outcome){const b=$("bRecs");b.textContent="✓ "+outcome;setTimeout(()=>{if(!making)b.textContent=GENERATE},3000)}
 }
 const GENERATE="Generate new recommendations";
-let outcome="", editPeople=false;
-function paintPeople(r){
-  const c=choices(), redo=()=>{const y=scrollY;paintRecs();scrollTo(0,y)};
-  const change=fn=>()=>{const next=choices();fn(next);local.set("recPeople",next);redo()};
-  const following=followed(r?.people||[],c), taken=new Set(following.map(whoKey));
-  const label=p=>p.name+(p.films?" · "+p.films:"");
-  const group=(title,people,make)=>{
-    if(!people.length)return[];
-    const row=el("div",null,"chips");row.append(...people.map(make));
-    return[el("h4",title,"mute"),row];
-  };
-  const edit=el("button",editPeople?"Done":"Edit followed people","link");edit.onclick=()=>{editPeople=!editPeople;redo()};
-  const nodes=[];
-  for(const role of ["director","actor"]){
-    const title=role==="director"?"Directors":"Actors";
-    nodes.push(...group(title,following.filter(p=>p.role===role),p=>editPeople
-      ?chip("✕ "+label(p),true,change(n=>{delete n.added[whoKey(p)];if((r?.people||[]).some(x=>whoKey(x)===whoKey(p)))n.muted[whoKey(p)]=p}))
-      :chip(p.name,false,()=>openPerson(p))));
-    if(!editPeople)continue;
-    const others=(r?.pool||[]).filter(p=>p.role===role&&!taken.has(whoKey(p))&&!c.muted[whoKey(p)]).slice(0,15);
-    nodes.push(...group("Suggested "+title.toLowerCase()+", by films you kept",others,p=>chip("+ "+label(p),false,change(n=>n.added[whoKey(p)]=p))));
-    nodes.push(...group("Muted "+title.toLowerCase(),Object.values(c.muted).filter(p=>p.role===role),p=>{
-      const b=chip(label(p),false,change(n=>delete n.muted[whoKey(p)]));b.classList.add("not");b.setAttribute("aria-label","Follow "+p.name+" again");return b;
-    }));
-  }
-  $("favs").replaceChildren(...(r?[edit]:[]),...nodes);
+let outcome="", editing_=null;
+/* directors are known for every kept film; actors once a film has been looked up */
+function myPeople(){
+  const cache=local.get("credits",{});
+  return tallyPeople(accepted().filter(f=>!textOnly(f)),f=>cache[f.tmdb]||{d:namesOf(f).map(p=>[0,p.name]),c:[]});
 }
+/* who is followed: the favourites (worked out at the last run) with my changes */
+const autoPeople=(r,tally)=>r?r.people:useTmdb()?favourites(tally):[];
+function paintPeople(r){
+  const tally=myPeople(), following=followed(autoPeople(r,tally));
+  $("favs").replaceChildren(...["director","actor"].flatMap(role=>{
+    const title=role==="director"?"Directors":"Actors";
+    const head=el("div",null,"favHead"), edit=el("button","Edit","link");
+    edit.setAttribute("aria-label","Edit followed "+title.toLowerCase());edit.onclick=()=>openPeople(role);
+    head.append(el("h4",title,"mute"),edit);
+    const row=el("div",null,"chips"), mine=following.filter(p=>p.role===role);
+    row.append(...(mine.length?mine.map(p=>chip(p.name,false,()=>openPerson(p))):[el("span","Following none","mute")]));
+    return[head,row];
+  }));
+}
+let whoPages;
+const whoRows=new Map();
+function openPeople(role){
+  const r=storedRecs(), tally=myPeople(), auto=autoPeople(r,tally), all=new Map();
+  for(const p of tally[role].values())all.set(whoKey(p),p);
+  for(const p of [...auto,...Object.values(choices().added)])if(p.role===role&&!all.has(whoKey(p)))all.set(whoKey(p),{...p,films:0,score:0});
+  editing_={role,auto,list:[...all.values()].sort((a,b)=>b.films-a.films||b.score-a.score||a.name.localeCompare(b.name))};
+  $("whoTitle").textContent=role==="director"?"Directors":"Actors";$("whoQ").value="";$("who").hidden=false;$("who").scrollTop=0;
+  paintWho();
+}
+function personToggle(p){
+  const b=el("button",null,"who"), name=el("span",p.name), state=el("b"), key=whoKey(p);
+  name.append(el("small",p.films?p.films+(p.films===1?" film":" films")+" you kept":"not in your films"));b.append(name,state);
+  const paint=()=>{const on=followed(editing_.auto).some(x=>whoKey(x)===key);state.textContent=on?"Following":"Follow";b.setAttribute("aria-pressed",on);return on};
+  b.onclick=()=>{
+    const c=choices(), auto=editing_.auto.some(x=>whoKey(x)===key);
+    if(paint()){delete c.added[key];if(auto)c.muted[key]=p}
+    else{delete c.muted[key];if(!auto)c.added[key]=p}
+    local.set("recPeople",c);paint();
+  };
+  paint();return b;
+}
+function paintWho(){
+  const {role,list}=editing_, q=norm($("whoQ").value), found=list.filter(p=>!q||norm(p.name).includes(q));
+  $("whoNote").textContent=!list.length?(role==="actor"?useTmdb()?"Tap Generate once to list the actors from your films.":"Actors appear here after Generate.":"Keep some films first.")
+    :!found.length?"No name matches.":found.length+" "+(role==="director"?"directors":"actors")+", most films first";
+  (whoPages||=pager($("whoList"),personToggle))(found,0);
+}
+$("whoQ").oninput=()=>whoSoon();
+$("whoDone").onclick=()=>{$("who").hidden=true;editing_=null;outcome="";const y=scrollY;paintRecs();scrollTo(0,y)};
 function paintRecs(){
   if($("recsView").hidden)return;
   const r=storedRecs();
-  $("bRecs").disabled=making;if(making)$("bRecs").textContent="Generating…";else if(!outcome)$("bRecs").textContent=GENERATE;
+  $("bRecs").disabled=making;$("bRecs").classList.toggle("busy",making);
+  if(making)$("bRecs").textContent="Generating…";else if(!outcome)$("bRecs").textContent=GENERATE;
   $("recYears").value=years();
   const c=choices();
   const list=r?r.list.filter(f=>!findFilm(f)&&!(f.by.length&&f.by.every(p=>c.muted[whoKey(p)]))):[];
@@ -1416,7 +1457,7 @@ function cachedRow(f){
   return c.node;
 }
 const soon=(fn,ms=150)=>{let t;return()=>{clearTimeout(t);t=setTimeout(fn,ms)}};
-const exploreSoon=soon(()=>explore(true),350), watchSoon=soon(()=>watchList(true),350); // wait for a pause between letters
+const exploreSoon=soon(()=>explore(true),350), watchSoon=soon(()=>watchList(true),350), whoSoon=soon(()=>paintWho(),200); // wait for a pause between letters
 function row(f){
   const d=el("div",null,"card film"),head=el("div",null,"head"),text=el("div"),thumb=el("div",null,"thumbWrap");
   let img=poster(f,"thumb");if(img.tagName==="IMG")img.loading="lazy";
