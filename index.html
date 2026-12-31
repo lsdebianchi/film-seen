@@ -218,13 +218,13 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 
 <section id="moreView" hidden>
   <div class="card panel">
-    <h3>Ask Claude</h3>
-    <p class="mute">1. Copy your taste report and paste it into a Claude chat.<br>2. Paste Claude's reply below.<br>3. Go through the films on Find.</p>
+    <h3>AI suggest</h3>
+    <p class="mute">1. Copy your taste report and paste it into an AI chat.<br>2. Paste the AI's reply below.<br>3. Go through the films on Find.</p>
     <input id="mood" placeholder="Optional wish, e.g. weird 80s animation">
     <div class="row"><button id="bPrompt">Copy taste report</button></div>
     <textarea id="promptOut" rows="4" readonly hidden></textarea>
-    <textarea id="reply" rows="4" placeholder="Paste Claude's reply here"></textarea>
-    <div class="row"><button id="bPaste">Make Claude's list</button><button id="bGoClaude" class="on" hidden></button></div>
+    <textarea id="reply" rows="4" placeholder="Paste the AI's reply here"></textarea>
+    <div class="row"><button id="bPaste">Make AI list</button><button id="bGoClaude" class="on" hidden></button></div>
   </div>
   <div class="card panel">
     <h3>Backup</h3>
@@ -573,7 +573,7 @@ function addToQueue(list,front){
 function keep(add){inbox=add.concat(inbox);local.set("inbox",inbox)}
 async function more(auto){
   if(busy||!ready||queueKey.startsWith("claude:"))return;
-  if(!sample&&!useTmdb()){if(auto!==true)say(hosted()?"The find queue can't be filled here.":"Add a TMDB key in Settings, or paste a list from Claude.");return}
+  if(!sample&&!useTmdb()){if(auto!==true)say(hosted()?"The find queue can't be filled here.":"Add a TMDB key in Settings, or use AI suggest in Settings.");return}
   busy=true;const run=gen;let outdated=false;$("bMore").disabled=true;$("bMore").textContent="Finding films…";
   try{
     const list=await(useTmdb()?fromTmdb():fromClaude());
@@ -674,10 +674,10 @@ function paintMarks(){
 function toggleCard(){const f=queue[0];if(!f||leaving)return;openCard=openCard===idOf(f)?"":idOf(f);draw()}
 function draw(){
   const f=queue[0];sw.style.transition=sw.style.transform=sw.style.boxShadow="";sw.replaceChildren();
-  const open=!!f&&openCard===idOf(f);sw.classList.toggle("open",open);paintMarks();
+  const open=!!f&&openCard===idOf(f);sw.classList.toggle("open",open);paintMarks();paintFilter();
   if(!f&&queueKey.startsWith("claude:")){
     const back=el("button","Back to automatic");back.onclick=()=>useMode("auto");
-    sw.append(el("p","That was all of Claude's list.","mute"),back);paintFilter();return;
+    sw.append(el("p","That was all of the AI suggestions.","mute"),back);return;
   }
   if(!f){sw.append(el("p",!ready?"Loading…":!queueKey?"The find queue is empty. Refill it below.":busy?"Filling the find queue from your manual picks…":!sample&&!useTmdb()?"Manual mode needs a TMDB key (Settings).":"Nothing new from your manual picks. Pick more films, or switch to automatic.","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
@@ -704,7 +704,7 @@ function answer(way){
     history.push({f,marks:m});
     put(clean({...f,v:VERSION,status:kept?"yes":way,watch:way==="want",great:way!=="no"&&m.great,interesting:way!=="no"&&m.interesting}));
     leaving=false;$("bUndo").disabled=false;draw();topUp();
-    if(f.from&&!queue.some(x=>x.from))say("That was the last similar film. Back to "+(queueKey.startsWith("claude:")?"Claude's list.":queueKey?"manual.":"automatic."));
+    if(f.from&&!queue.some(x=>x.from))say("That was the last similar film. Back to "+(queueKey.startsWith("claude:")?"AI suggest.":queueKey?"manual.":"automatic."));
   },180);
 }
 $("bUndo").onclick=()=>{if(leaving)return;const last=history.pop();if(!last)return;drop(last.f);queue.unshift(last.f);marks=last.marks;$("bUndo").disabled=!history.length;draw()};
@@ -1435,18 +1435,18 @@ $("q").oninput=soon(()=>list(true),350);$("fState").onchange=$("fTag").onchange=
 /* ---------- navigation ---------- */
 function paintFilter(){
   const n=seedFilms().length,left=claudeList().length,m=mode(),b=$("bFilter");
-  b.classList.toggle("on",m!=="auto");b.replaceChildren(icon("funnel"),...(m==="manual"?[String(n)]:m==="claude"?["Claude "+left]:[]));
-  b.setAttribute("aria-label","Find queue: "+(m==="claude"?"Claude's list":m==="manual"?"manual":"automatic"));
+  b.classList.toggle("on",m!=="auto");b.replaceChildren(icon("funnel"),...(m==="manual"?[String(n)]:m==="claude"?["AI "+left]:[]));
+  b.setAttribute("aria-label","Find queue: "+(m==="claude"?"AI suggest":m==="manual"?"manual":"automatic"));
   const picks=n+(n===1?" manual pick":" manual picks");
-  $("filterInfo").textContent=m==="claude"?"Claude's list: "+left+" left to check.":m==="manual"?"Manual: the queue fills from your "+picks+".":"Automatic: the queue fills from all your kept films."+(n?" You have "+picks+".":" For manual, first mark films as Manual pick (swipe right in List).");
+  $("filterInfo").textContent=m==="claude"?"AI suggest: "+left+" left to check.":m==="manual"?"Manual: the queue fills from your "+picks+".":"Automatic: the queue fills from all your kept films."+(n?" You have "+picks+".":" For manual, first mark films as Manual pick (swipe right in List).");
   $("fSkip").className=m==="auto"?"on":"";$("fUse").className=m==="manual"?"on":"";$("fClaude").className=m==="claude"?"on":"";
   $("fUse").textContent=n?"Manual ("+n+")":"Manual";$("fUse").disabled=$("fClear").disabled=!n;
-  $("fClaude").hidden=!left;$("fClaude").textContent="Claude's list ("+left+")";
-  for(const id of ["xClaude","bGoClaude"]){$(id).hidden=!left;$(id).textContent="Go through Claude's list ("+left+")"}
+  $("fClaude").hidden=!left;$("fClaude").textContent="AI suggest ("+left+")";
+  for(const id of ["xClaude","bGoClaude"]){$(id).hidden=!left;$(id).textContent="Go through AI suggest ("+left+")"}
 }
 function useMode(m){
   local.set("findMode",m);$("filterPop").hidden=true;paintFilter();syncFilter();redraw();
-  if(!$("swipeView").hidden)return;say("Find queue: "+(m==="claude"?"Claude's list":m==="manual"?"manual":"automatic"));
+  if(!$("swipeView").hidden)return;say("Find queue: "+(m==="claude"?"AI suggest":m==="manual"?"manual":"automatic"));
 }
 $("bFilter").onclick=()=>{paintFilter();$("filterPop").hidden=!$("filterPop").hidden};
 $("fUse").onclick=()=>useMode("manual");
@@ -1492,7 +1492,6 @@ function buildPrompt(){
     +group("INTERESTING",seen.filter(f=>f.interesting&&!f.great))+group("LIKED",seen.filter(f=>!f.great&&!f.interesting))
     +group("ON MY WATCHLIST",kept.filter(f=>f.watch));
   const skip=group("NEVER (not for me, steer away from what they stand for)",Object.values(films).filter(f=>f.status==="no"))
-    +group("PASSED (no judgement, just leave out)",Object.values(films).filter(f=>f.status==="dunno"))
     +group("ALREADY ON MY LIST",claudeList());
   const only=filtering()?seedFilms().map(line):null, wish=$("mood").value.trim();
   return `Recommend films to me from the taste shown in my own curated list, strongest signals first.
@@ -1504,7 +1503,7 @@ ${taste}${skip?"\nDO NOT SUGGEST\n"+skip:""}`;
 }
 $("bPrompt").onclick=async()=>{
   if(!ready)return;const text=buildPrompt();
-  try{await navigator.clipboard.writeText(text);say("Taste report copied. Paste it into a Claude chat.")}
+  try{await navigator.clipboard.writeText(text);say("Taste report copied. Paste it into an AI chat.")}
   catch{const o=$("promptOut");o.hidden=false;o.value=text;o.select();say("Copy the text in the box.")}
 };
 const parseReply=text=>text.split("\n").map(l=>l.replace(/[*_`]/g,"").match(/^\s*(?:[-•]|\d+[.)])?\s*(.+?)\s*\((\d{4})\)/)).filter(Boolean).map(m=>({title:m[1],year:+m[2]}));
@@ -1533,7 +1532,7 @@ Reply with only a JSON array, one item per film you are sure exists, leaving out
   if(!failed)$("reply").value="";
   paintFilter();
   const missing=Math.max(0,found.length-full.length);
-  say(added+" added to Claude's list, "+(full.length-added)+" already in your films or list"+(missing?", "+missing+" not found":"")+(failed?". Lookup failed, so try again.":"."));
+  say(added+" added to AI suggest, "+(full.length-added)+" already in your films or list"+(missing?", "+missing+" not found":"")+(failed?". Lookup failed, so try again.":"."));
 };
 /* adding by hand: look the film up, then pick the match. A bare title is never saved. */
 let searching=0;
