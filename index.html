@@ -95,6 +95,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .who{display:flex;width:100%;gap:8px;justify-content:space-between;align-items:center;margin-bottom:6px;text-align:left}.who small{display:block;color:var(--mute)}
 .who b{flex:none;font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid var(--line)}.who[aria-pressed=true] b{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .favHead{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.favHead h4{margin:0;font-size:13px}
+#xShuffle{margin-left:auto;padding:4px 10px;font-size:13px}
 .sortRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}.sortRow select{width:auto;margin:0;padding:4px 0;border:0;background:transparent;color:inherit;font-size:16px;font-weight:600;text-align:right}
 .chips select{flex:none;width:auto;padding:4px 8px;font-size:16px;border-radius:99px}
 .chips button.not{border-color:var(--no);color:var(--no);text-decoration:line-through}
@@ -176,7 +177,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <div id="xDecades" class="chips"></div>
   <div id="xCats" class="chips"></div>
   <div id="xTags" class="chips"></div>
-  <div class="sortRow"><span id="xTotal" class="mute"></span><select id="xSort" aria-label="Sort by">
+  <div class="sortRow"><span id="xTotal" class="mute"></span><button id="xShuffle" class="iconed" data-icon="shuffle" hidden>Shuffle</button><select id="xSort" aria-label="Sort by">
     <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option><option value="random">Random</option></select></div>
   <div id="grid" class="grid"></div>
 </section>
@@ -866,7 +867,8 @@ function sorted(list,kind){
 function explore(fresh){
   const all=accepted(), watch={v:xf.watch};
   const found=filtered("x",xf,all,()=>explore(true),[tri("To watch",watch,"v",()=>{xf.watch=watch.v||0;xf.save();explore(true)})]);
-  $("xTotal").textContent=total(found,all);$("xSort").value=xf.sort;
+  $("xTotal").textContent=total(found,all);if($("xSort").value!==xf.sort)$("xSort").value=xf.sort;
+  $("xShuffle").hidden=xf.sort!=="random";
   (gridPages||=pager($("grid"),tile))(sorted(found,xf.sort).map(f=>({f,scored:xf.sort==="best"})),fresh===true?0:$("grid").childElementCount);
   if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Keep some films on Find first.","mute"));
 }
@@ -874,7 +876,7 @@ function watchList(fresh){
   const all=wanted();
   const found=filtered("w",wf,all,()=>watchList(true));
   const rows=sorted(found,wf.sort);
-  $("wTotal").textContent=all.length?total(found,all):"";$("wSort").hidden=!all.length;$("wSort").value=wf.sort;
+  $("wTotal").textContent=all.length?total(found,all):"";$("wSort").hidden=!all.length;if($("wSort").value!==wf.sort)$("wSort").value=wf.sort;
   (watchPages||=pager($("watch"),tile))(rows.map(f=>({f,plain:true,scored:wf.sort==="best"})),fresh===true?0:$("watch").childElementCount);
   if(!rows.length)$("watch").append(el("p",all.length?"No films match.":"Nothing yet. Swipe a card up on Find.","mute"));
 }
@@ -906,10 +908,10 @@ function refilter(){
 }
 $("xq").oninput=()=>exploreSoon();
 $("wq").oninput=()=>watchSoon();
-/* Random deals again each time the menu is opened or a choice is made */
+/* Random deals again when picked, and with the button beside the menu */
 const deal=()=>{seed=Math.random();explore(true)};
-$("xSort").onpointerdown=()=>{if(xf.sort==="random")deal()};
-$("xSort").onchange=()=>{xf.sort=$("xSort").value;xf.save();deal()};
+$("xShuffle").onclick=deal;
+$("xSort").onchange=()=>{xf.sort=$("xSort").value;xf.save();$("xSort").blur();deal()};
 $("wSort").onchange=()=>{wf.sort=$("wSort").value;wf.save();watchList(true)};
 /* ---------- film page ---------- */
 let current=null, editing=false, quickView=false, person=null, sheetReturn=false, pushed=0, backTo=0, fromView="exploreView";const stack=[];
