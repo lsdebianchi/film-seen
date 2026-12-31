@@ -97,11 +97,12 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .favHead{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.favHead h4{margin:0;font-size:13px}
 #xShuffle{flex:none;width:34px;height:34px;padding:0;border-radius:99px;display:flex;align-items:center;justify-content:center}#xShuffle[hidden]{display:none}#xShuffle .ic{margin:0;width:18px;height:18px}
 .sortRow>:first-child{margin-right:auto}
-#exploreView.picking{padding-bottom:90px}
+body.picking section{padding-bottom:90px}body.picking #msg{bottom:calc(env(safe-area-inset-bottom) + 84px)}
 #pickBar{position:fixed;left:0;right:0;bottom:0;z-index:7;max-width:480px;margin:0 auto;display:flex;gap:8px;align-items:center;padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);background:var(--card);box-shadow:var(--shadow)}
 #pickBar[hidden]{display:none}#pickBar input{flex:1;min-width:0;margin:0;font-size:16px}#pickBar button{flex:none}
-#grid.selecting .tile{position:relative}#grid.selecting .tile.picked>.open{outline:3px solid var(--blue);outline-offset:1px;border-radius:12px}
-#grid.selecting .tile.picked::after{content:"✓";position:absolute;right:6px;bottom:44px;width:26px;height:26px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.tile.picked,.hero.picked{position:relative}.tile.picked>.open,.hero.picked>:first-child{outline:3px solid var(--blue);outline-offset:1px;border-radius:12px}
+.tile.picked::after,.hero.picked::after{content:"✓";position:absolute;right:6px;bottom:44px;width:26px;height:26px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.hero.picked::after{right:calc(30% + 6px);bottom:8px}.hero.small.picked::after{right:calc(40% + 6px)}
 .selCard{display:block;width:100%;text-align:left;margin-bottom:10px}.selCard small{display:block;color:var(--mute);font-weight:400}
 .thumbs{display:flex;gap:6px;margin-top:8px}.thumbs>*{width:18%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;overflow:hidden;font-size:10px}
 #selName,#selText{width:100%;box-sizing:border-box;font-size:16px;margin:8px 0}#selOne .row{flex-wrap:wrap;gap:8px;margin:8px 0}
@@ -190,7 +191,6 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
   <div class="sortRow"><span id="xTotal" class="mute"></span><select id="xSort" aria-label="Sort by">
     <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option><option value="random">Random</option></select><button id="xShuffle" class="iconed" data-icon="refresh" aria-label="Shuffle again" hidden></button></div>
   <div id="grid" class="grid"></div>
-  <div id="pickBar" hidden><input id="pickName" aria-label="Name of this selection" autocomplete="off"><button id="pickSave" class="on">Save</button><button id="pickCancel">Cancel</button></div>
 </section>
 <section id="selectionsView" hidden>
   <div id="selList"></div>
@@ -277,6 +277,8 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
     <input id="okey" type="password" autocomplete="off" placeholder="OMDb API key"><div class="row"><button id="bOkey">Save key</button></div>
   </div>
 </section>
+
+<div id="pickBar" hidden><input id="pickName" aria-label="Name of this selection" autocomplete="off"><button id="pickSave" class="on">Save</button><button id="pickCancel">Cancel</button></div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -835,7 +837,9 @@ function tile({f,wild,fresh,plain,quick,scored}){
   if(fresh){extra.set(idOf(f),f);open.setAttribute("aria-label",f.title+", not in your films")}
   if(img.tagName==="IMG")img.loading="lazy";
   open.append(img,el("span",f.title+(scored&&points(f)?" · "+(f.meta||f.vote):"")));t.dataset.id=idOf(f);
-  open.onclick=()=>picking&&t.parentElement?.id==="grid"?pick(f):openFilm(idOf(f),quick);
+  const go=()=>openFilm(idOf(f),quick);
+  open.onclick=()=>selecting()?tap(open,go,()=>pick(f)):go();
+  if(selecting()&&picking.films.has(idOf(f)))t.classList.add("picked");
   t.append(open);
   if(f.watch&&!plain)t.append(watchBadge());
   if(f.great||f.interesting||f.seed)t.append(markIcons(f,"badge"));
@@ -848,7 +852,7 @@ const quality=f=>(f.great?4:2)+(f.interesting?.5:0)-(f.watch?.5:0);
    keep = how many to rebuild at once, so that a redraw does not lose your place */
 function pager(box,make){
   let waiting=[];const end=el("div");end.style.height="1px";
-  const more=()=>{box.append(...waiting.splice(0,30).map(make));if(box.id==="grid"&&picking)paintPicking()};
+  const more=()=>box.append(...waiting.splice(0,30).map(make));
   const watch=window.IntersectionObserver&&new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&waiting.length){more();watch.unobserve(end);watch.observe(end)}},{rootMargin:"600px"});
   return(list,keep)=>{
     waiting=[...list];box.replaceChildren();more();
@@ -969,6 +973,8 @@ function filmPage(){
   $("title").textContent=f.title;
   const hero=el("div",null,"hero");hero.append(poster(f));
   findPoster(f,filmPage);
+  hero.onclick=()=>{if(selecting())tap(hero,null,()=>pick(films[current]||extra.get(current)))};
+  if(selecting()&&picking.films.has(current))hero.classList.add("picked");
   const mine=!!films[current], quick=!mine||quickView;
   if(quick)hero.classList.add("small");
   if(!mine)fillIn(current,f);
@@ -1539,7 +1545,7 @@ const TITLES={swipeView:"Find",recsView:"New recommendations",seenView:"List",wa
 function show(view){
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
-  $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";$("bSelect").hidden=view!=="exploreView"||!!picking;$("bFilter").hidden=view!=="swipeView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
+  $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";clearTimeout(tapTimer);tapped=null;paintPicking();$("bFilter").hidden=view!=="swipeView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
   if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="recsView")recsPage();if(view==="selectionsView")selectionsPage();if(view==="watchView"){watchList();enrich()}
   if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();if(view==="personView")personPage();
   scrollTo(0,0);bar.classList.remove("away");lastY=0;
@@ -1560,16 +1566,24 @@ function startPicking(sel){
   $("pickName").value=sel?.name||"";
   $("pickName").placeholder="Selection "+new Date().toLocaleDateString([],{day:"numeric",month:"short"});
   if($("exploreView").hidden){stack.length=0;show("exploreView")}else paintPicking();
+  say("Double tap a film to select it");
+}
+/* selecting happens on Explore and on the pages opened from it */
+const selecting=()=>!!picking&&(!$("exploreView").hidden||fromView==="exploreView"&&(!$("filmView").hidden||!$("personView").hidden));
+/* while selecting, a tap waits a moment to see whether a second one follows */
+let tapped=null, tapTimer=0;
+function tap(key,once,twice){
+  clearTimeout(tapTimer);
+  if(tapped===key){tapped=null;twice();return}
+  tapped=key;tapTimer=setTimeout(()=>{tapped=null;once?.()},320);
 }
 function paintPicking(){
-  $("pickBar").hidden=!picking;$("bSelect").hidden=!!picking||$("exploreView").hidden;
-  $("grid").classList.toggle("selecting",!!picking);$("exploreView").classList.toggle("picking",!!picking);
+  const on=selecting();
+  $("pickBar").hidden=!on;$("bSelect").hidden=!!picking||$("exploreView").hidden;
+  document.body.classList.toggle("picking",on);
   if(picking){$("pickSave").textContent="Save "+picking.films.size;$("pickSave").disabled=!picking.films.size}
-  for(const t of $("grid").children){
-    if(!t.dataset.id)continue; // the "no films match" line
-    const on=!!picking&&picking.films.has(t.dataset.id);t.classList.toggle("picked",on);
-    if(picking)t.firstChild.setAttribute("aria-pressed",on);else t.firstChild.removeAttribute("aria-pressed");
-  }
+  document.querySelectorAll(".tile[data-id]").forEach(t=>t.classList.toggle("picked",on&&picking.films.has(t.dataset.id)));
+  document.querySelector("#detail .hero")?.classList.toggle("picked",on&&picking.films.has(current));
 }
 function pick(f){
   const id=idOf(f);if(!picking.films.delete(id))picking.films.set(id,snapshot(f));
@@ -1582,7 +1596,7 @@ $("pickSave").onclick=()=>{
   const sel=all.find(s=>s.id===picking.id), films_=[...picking.films.values()];
   if(sel)Object.assign(sel,{name,films:films_});
   else all.unshift({id:"s"+Date.now(),name,at:Date.now(),films:films_});
-  local.set("selections",all);selOpen=sel?.id||all[0].id;picking=null;paintPicking();
+  local.set("selections",all);selOpen=sel?.id||all[0].id;picking=null;stack.length=0;current=null;person=null;
   show("selectionsView");say("Saved to My selections.");
 };
 function selectionsPage(){
