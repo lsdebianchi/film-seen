@@ -36,18 +36,18 @@ header{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:8;
 header.away{transform:translateY(-100%)}
 header h1{margin:0;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header button{padding:6px 10px;font-size:14px}header #bMenu,header #bAddTop{padding:6px 8px;line-height:0}
-header #bSel,header #bSelFilter{padding:6px 8px;line-height:0}
+header #bSel{padding:6px 8px;line-height:0;gap:4px}
 #bSel{position:relative}#bSel.active{border-color:var(--blue);color:var(--blue)}
 #bSel .n{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--blue);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
-#bSelFilter{color:var(--mute)}#bSelFilter .ic{width:18px;height:18px}#bSelFilter.on{background:#6b4fbb;border-color:#6b4fbb;color:#fff}
+#bSelFun{display:none}#bSel.filtering #bSelFun{display:inline-flex}#bSelFun .ic{width:16px;height:16px}#bSel.filtering{border-color:#6b4fbb;color:#6b4fbb}
 .tools{margin-left:auto;display:flex;gap:6px;flex:none;white-space:nowrap}
 .pop{position:fixed;top:52px;right:max(10px,calc(50vw - 230px));width:240px;z-index:9;display:flex;flex-direction:column;gap:6px}.pop p{margin:0}
-.shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;animation:fadeIn .2s}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;animation:fadeIn .13s}
 .shade.out{animation:fadeOut .2s forwards}
-nav{position:fixed;top:0;bottom:0;left:0;width:min(78vw,300px);z-index:11;display:flex;flex-direction:column;gap:4px;padding:18px 12px;background:var(--card);box-shadow:var(--shadow);overflow-y:auto;animation:slideIn .28s cubic-bezier(.2,.8,.2,1)}
-nav.out{animation:slideOut .2s ease-in forwards}
+nav{position:fixed;top:0;bottom:0;left:0;width:min(78vw,300px);z-index:11;display:flex;flex-direction:column;gap:4px;padding:18px 12px;background:var(--card);box-shadow:var(--shadow);overflow-y:auto;animation:slideIn .17s cubic-bezier(.2,.8,.2,1)}
+nav.out{animation:slideOut .13s ease-in forwards}
 nav strong{padding:0 12px 14px;font:700 34px/1.1 Redaction,Georgia,serif;letter-spacing:.01em}
-nav button{flex:none;display:flex;align-items:center;gap:14px;border:0;text-align:left;padding:14px 12px;font-size:17px;font-weight:600;animation:itemIn .34s both;animation-delay:calc(var(--i,0)*40ms + 80ms)}
+nav button{flex:none;display:flex;align-items:center;gap:14px;border:0;text-align:left;padding:14px 12px;font-size:17px;font-weight:600;animation:itemIn .18s both;animation-delay:calc(var(--i,0)*18ms + 30ms)}
 nav.out button{animation:none}
 nav .howBtn{margin-top:auto}
 @keyframes slideIn{from{transform:translateX(-100%)}}@keyframes slideOut{to{transform:translateX(-100%)}}
@@ -101,7 +101,7 @@ nav .howBtn{margin-top:auto}
 /* marks on a poster: the eye on top, star / bang / funnel fused below it, all in the top right corner */
 .tileMarks{position:absolute;top:4px;right:4px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
 .badge{display:flex;flex-direction:column;align-items:center;gap:7px;padding:7px 5px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff}
-.badge .ic{width:14px;height:14px}.badge .star{fill:#e2a84b;color:#e2a84b}
+.badge .ic{width:14px;height:14px}.badge:has(>.ic:only-child){padding:0;width:26px;height:26px;justify-content:center;box-sizing:border-box}.badge .star{fill:#e2a84b;color:#e2a84b}
 .eye{width:32px;height:32px;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:rgba(255,255,255,.6)}
 .eye.on{background:#2a7fc1;color:#fff}
 .eye .ic{width:18px;height:18px}
@@ -120,7 +120,7 @@ nav .howBtn{margin-top:auto}
 .who{display:flex;width:100%;gap:8px;justify-content:space-between;align-items:center;margin-bottom:6px;text-align:left}.who small{display:block;color:var(--mute)}
 .who b{flex:none;font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid var(--line)}.who[aria-pressed=true] b{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .favHead{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.favHead h4{margin:0;font-size:13px}
-#xShuffle{flex:none;width:34px;height:34px;padding:0;border-radius:99px;display:flex;align-items:center;justify-content:center}#xShuffle[hidden]{display:none}#xShuffle .ic{margin:0;width:18px;height:18px}
+#xShuffle,#wShuffle{flex:none;width:34px;height:34px;padding:0;border-radius:99px;display:flex;align-items:center;justify-content:center}#xShuffle[hidden],#wShuffle[hidden]{display:none}#xShuffle .ic,#wShuffle .ic{margin:0;width:18px;height:18px}
 .sortRow>:first-child{margin-right:auto}
 .tile.picked,.hero.picked{position:relative}.tile.picked>.open>:first-child,.hero.picked>:first-child{outline:3px solid var(--blue);outline-offset:1px}
 .tile.picked::after,.hero.picked::after{content:"✓";position:absolute;right:5px;top:0;margin-top:calc(150% - 31px);width:26px;height:26px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
@@ -138,16 +138,20 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 .sortPick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;border:0;font-size:16px}
 .chips select{flex:none;width:auto;padding:4px 26px 4px 8px;font-size:16px;border-radius:99px}
 .chips button.not{border-color:var(--no);color:var(--no);text-decoration:line-through}
-.seg{display:flex;gap:4px;padding:3px;margin:4px 0 8px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
-.seg button{flex:1;border:0;background:none;padding:8px 6px;font-size:14px;font-weight:600;color:var(--mute);border-radius:11px}
-.seg button.on{background:var(--ink);color:var(--bg)}
+.seg{position:relative;display:flex;gap:2px;padding:2px;margin:0 0 6px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.seg button{flex:1;min-height:0;height:28px;border:0;background:none;padding:0 6px;font-size:13px;font-weight:600;line-height:1;color:var(--mute);border-radius:10px}
+.seg::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 3px);border-radius:10px;background:var(--ink);transition:transform .28s cubic-bezier(.3,1.25,.5,1)}
+.seg[data-pos="1"]::before{transform:translateX(calc(100% + 2px))}
+.seg button{position:relative;transition:color .2s}.seg button.on{color:var(--bg)}
+#swipePane:not([hidden]),#peoplePane:not([hidden]){animation:fadeIn .25s}
+@media (prefers-reduced-motion:reduce){.seg::before,.seg button{transition:none}#swipePane,#peoplePane{animation:none!important}}
 .prose h1{margin:8px 0 10px;font:700 36px/1.1 Redaction,Georgia,serif}.prose h2{margin:22px 0 6px;font-size:16px}.prose p,.prose li{margin:0 0 8px}.prose ul,.prose ol{margin:0 0 8px;padding-left:22px}
 .tile.new img,.tile.new .blank{outline:2px solid rgba(60,140,220,.6);outline-offset:3px}
 .rowWrap{content-visibility:auto;contain-intrinsic-size:auto 76px;border-bottom:1px solid var(--line)}
 .film{padding:8px 2px;cursor:pointer}
 .rowWrap.picked{background:rgba(42,127,193,.14)}
 .rowText{flex:1;min-width:0}.rowText strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rowText .mute{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-.rowMarks{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;width:20px}
+.rowMarks{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;width:20px;align-self:flex-start;margin-top:2px}
 .rowMarks .ic{width:16px;height:16px}.rowMarks .watch{color:var(--blue)}.rowMarks .star{fill:var(--gold);color:var(--gold)}.rowMarks .bang{color:var(--gold)}
 .head{display:flex;gap:10px;align-items:center}
 .thumbWrap{position:relative;flex:none;width:40px;height:60px}
@@ -186,6 +190,7 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 .tagX{width:38px;height:38px;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:none;color:var(--mute)}
 .tagPick{padding:9px 14px;border-radius:99px}
 #bBackBottom{margin-top:36px}
+#filmView,#personView{padding-bottom:calc(env(safe-area-inset-bottom) + 64px)}
 .flags .watch{color:var(--blue);stroke-width:2.4}
 .ic.bang{stroke-width:3.4} /* the exclamation mark is bolder, to match the other icons */
 /* selection */
@@ -203,10 +208,26 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 .modePill{position:absolute;top:14px;left:10px;z-index:2;display:flex;gap:6px;align-items:center;padding:5px 10px;border:0;border-radius:99px;background:#6b4fbb;color:#fff;font-size:13px;max-width:calc(100% - 70px)}
 .modePill .ic{width:14px;height:14px}
 #swipe.picked{outline:3px solid var(--blue);outline-offset:-3px}
+/* all selections: a full screen dialog over the page you came from */
+#selectionsView.dialog{position:fixed;inset:0;z-index:9;max-width:480px;margin:0 auto;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 12px calc(env(safe-area-inset-bottom) + 24px)}
+.dlgBar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top) + 12px) 0 10px;background:var(--bg)}
+.dlgBar strong{font-size:20px}#selClose{width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center}
+#simHead{position:relative;display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:18px}#simHead h3{margin:0}
+#simOptions{margin-left:auto;flex:none;font-size:15px;font-weight:600;padding:6px 2px;min-height:0;border:0;background:transparent;box-shadow:none;color:var(--blue)}
+#simPop{position:absolute;right:0;top:100%;z-index:6;width:min(320px,100%);display:flex;flex-direction:column;gap:6px}
+#simPop .selToggle span{min-width:0}#simPop .filterList{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;color:var(--mute)}
+#simSort{width:100%;font-size:16px;margin:0}#simPop label.mute{font-size:13px}
+.prose h2{display:flex;align-items:center;gap:8px;margin:26px 0 6px;font-size:18px}.prose h2 .ic{width:20px;height:20px;flex:none;color:var(--mute)}
+.prose .lead{display:flex;gap:12px;align-items:flex-start;margin:0 0 10px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);font-size:17px;line-height:1.35}
+.prose .lead .ic{width:26px;height:26px;flex:none;margin-top:1px;color:var(--blue)}.prose .lead:first-of-type{font-size:19px}
+.prose .tag{display:inline-block;padding:2px 10px;margin-right:6px;border-radius:99px;font-size:14px;font-weight:700;color:#fff;white-space:nowrap}
+.prose .tag.yes{background:var(--yes)}.prose .tag.want{background:var(--blue)}.prose .tag.dunno{background:var(--gold)}.prose .tag.no{background:var(--no)}
+.prose li:has(.tag){list-style:none;margin-left:-22px;margin-bottom:10px}
+.prose p .ic,.prose li .ic{width:16px;height:16px;vertical-align:-3px}
 </style>
 </head>
 <body>
-<header><button id="bMenu" aria-label="Menu" class="iconed" data-icon="menu"></button><h1 id="title">Find</h1><div class="tools"><button id="bSelFilter" class="iconed" aria-label="Find is filtered by the selection: tap to turn off" hidden></button><button id="bSel" class="iconed" aria-label="Selection"><span id="bSelN" class="n" hidden></span></button><button id="bAddTop" class="addOpen iconed" data-icon="plus" aria-label="Manual find"></button></div></header>
+<header><button id="bMenu" aria-label="Menu" class="iconed" data-icon="menu"></button><h1 id="title">Find</h1><div class="tools"><button id="bSel" class="iconed" aria-label="Selection"><span id="bSelFun"></span><span id="bSelN" class="n" hidden></span></button><button id="bAddTop" class="addOpen iconed" data-icon="plus" aria-label="Manual find"></button></div></header>
 <div id="selPop" class="card pop" hidden><button id="selNew">+ New</button><button id="selAll">All selections</button></div>
 <div id="selPanel" class="card pop" hidden></div>
 <div id="shade" class="shade" hidden></div>
@@ -255,11 +276,12 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
     <button id="bMore" class="quiet">Refill find queue</button>
   </div>
   <div id="peoplePane" hidden>
-    <button id="bRecs" class="on" style="width:100%">Generate new recommendations</button>
-    <div class="sortRow"><span class="mute">Films from</span><label class="sortPick"><span id="recYearsText"></span><select id="recYears" aria-label="How far back">
-      <option value="1">the last year</option><option value="2">the last 2 years</option><option value="3">the last 3 years</option><option value="5">the last 5 years</option><option value="10">the last 10 years</option><option value="20">the last 20 years</option><option value="0">any time</option></select></label></div>
-    <p id="recsNote" class="mute"></p>
+    <div class="sortRow"><span class="mute">Film from</span><label class="sortPick"><span id="recYearsText"></span><select id="recYears" aria-label="How far back">
+      <option value="1">the last year</option><option value="2">the last 2 years</option><option value="3">the last 3 years</option><option value="5">the last 5 years</option><option value="10">the last 10 years</option><option value="20">the last 20 years</option><option value="0">any time</option></select></label><span class="mute">with:</span></div>
     <div id="favs"></div>
+    <p id="recsNoFavs" class="mute" hidden>Save more films by swiping first, so there are directors and actors to follow before you ask for recommendations by people.</p>
+    <button id="bRecs" class="on" style="width:100%">Generate new recommendations</button>
+    <p id="recsNote" class="mute"></p>
     <div id="recs" class="grid"></div>
     <div id="recsMore"></div>
   </div>
@@ -273,10 +295,11 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
   <div id="xTags" class="chips"></div>
   <div id="xToggles" class="chips"></div>
   <div class="sortRow"><span id="xTotal" class="mute"></span><label class="sortPick"><span id="xSortText"></span><select id="xSort" aria-label="Sort by">
-    <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option><option value="random">Random</option></select></label><button id="xShuffle" class="iconed" data-icon="refresh" aria-label="Shuffle again" hidden></button></div>
+    <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option><option value="added">Recently saved</option><option value="random">Random</option></select></label><button id="xShuffle" class="iconed" data-icon="refresh" aria-label="Shuffle again" hidden></button></div>
   <div id="grid" class="grid"></div>
 </section>
-<section id="selectionsView" hidden>
+<section id="selectionsView" class="dialog" role="dialog" aria-modal="true" aria-label="All selections" hidden>
+  <div class="dlgBar"><strong>All selections</strong><button id="selClose" aria-label="Close"></button></div>
   <div id="selList"></div>
   <div id="selOne" hidden>
     <button id="selBack">‹ All selections</button>
@@ -295,7 +318,7 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
   <div id="wTags" class="chips"></div>
   <div id="wToggles" class="chips"></div>
   <div class="sortRow"><span id="wTotal" class="mute"></span><label class="sortPick"><span id="wSortText"></span><select id="wSort" aria-label="Sort by">
-    <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option></select></label></div>
+    <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option><option value="added">Recently saved</option><option value="random">Random</option></select></label><button id="wShuffle" class="iconed" data-icon="refresh" aria-label="Shuffle again" hidden></button></div>
   <div id="watch" class="grid"></div>
 </section>
 
@@ -309,7 +332,7 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
   <div class="detailWrap">
     <div id="detail"></div>
   </div>
-  <div id="similarBox"><h3 style="margin-top:18px">Similar films</h3><div id="simToggles" class="chips"></div><p id="simNote" class="mute"></p><div id="similar" class="grid"></div></div>
+  <div id="similarBox"><div id="simHead"><h3>Similar films</h3><button id="simOptions" class="link" aria-haspopup="true" aria-expanded="false">Options</button><div id="simPop" class="card" hidden></div></div><p id="simNote" class="mute"></p><div id="similar" class="grid"></div></div>
   <button id="bBackBottom" class="iconed" data-icon="back" hidden>Back</button>
 </section>
 
@@ -516,7 +539,7 @@ LUCIDE["square-check"]="<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\
 const MENU_ICONS={swipeView:"compass",seenView:"bookmark",watchView:"book-open",exploreView:"leaf",moreView:"settings",howView:"book-open"};
 document.querySelectorAll("nav button").forEach((b,i)=>{b.prepend(lucide(MENU_ICONS[b.dataset.v]));b.style.setProperty("--i",i)});
 document.querySelectorAll(".sortPick").forEach(l=>l.append(lucide("chevron-down")));
-$("bSel").prepend(lucide("square-check"));$("bSelFilter").prepend(icon("funnel"));
+$("bSel").prepend(lucide("square-check"));$("bSelFun").append(icon("funnel"));
 function setSort(id,v){const e=$(id);if(e.value!==v)e.value=v;$(id+"Text").textContent=e.selectedOptions[0]?.textContent||""}
 
 /* ---------- data format ----------
@@ -530,7 +553,7 @@ function upgrade(f){
 function clean(raw){
   const f=upgrade(raw);
   return{v:VERSION,title:String(f.title||"").slice(0,200),year:+f.year||0,director:String(f.director||""),genres:strings(f.genres),themes:strings(f.themes),hook:String(f.hook||""),poster:String(f.poster||""),tmdb:+f.tmdb||0,
-    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,seed:!!f.seed,runtime:+f.runtime||0,date:String(f.date||""),undated:!!f.undated,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0,imdb:String(f.imdb||"")};
+    status:["yes","dunno","no"].includes(f.status)?f.status:"yes",watch:!!f.watch,great:!!f.great,interesting:!!f.interesting,seed:!!f.seed,saved:+f.saved||0,runtime:+f.runtime||0,date:String(f.date||""),undated:!!f.undated,mine:strings(f.mine),note:String(f.note||""),meta:+f.meta||0,vote:+f.vote||0,imdb:String(f.imdb||"")};
 }
 const card=f=>({...clean({...f,v:VERSION}),status:""});
 const accepted=()=>Object.values(films).filter(f=>f.status==="yes");
@@ -555,7 +578,12 @@ async function openStore(){
   return{load:async()=>Object.values(local.get("films",{})),save:flush,del:flush};
 }
 function persist(p){p.catch(e=>say("Could not save: "+(e.message||e.code)+". Export a backup and reload.",true))}
-function put(f){films[idOf(f)]=f;persist(store.save(f))}
+/* saved: when the film first joined the saved list (ms). Films saved before this existed have none. */
+let importing=false;
+function put(f){
+  if(!importing&&f.status==="yes"&&!f.saved&&!films[idOf(f)])f.saved=Date.now(); // brand new to my films
+  films[idOf(f)]=f;persist(store.save(f));
+}
 function drop(f){delete films[idOf(f)];persist(store.del(f))}
 
 /* ---------- TMDB ---------- */
@@ -889,7 +917,7 @@ let seed=Math.random();
 /* filters of Explore and To watch. Each toggle is 1 = only these, -1 = without these, absent = ignored */
 function filters(key){
   const v=local.get(key,{}), old=Array.isArray(v.decades); // earlier Explore filters had another shape
-  const f={sort:v.sort||"best",watch:old?(v.watch===false?-1:0):v.watch||0,fresh:!!v.fresh,inSimilar:v.inSimilar!==false,
+  const f={sort:v.sort||"best",watch:old?(v.watch===false?-1:0):v.watch||0,fresh:!!v.fresh,inSimilar:v.inSimilar!==false,simRandom:!!v.simRandom,simSort:v.simSort||"similar",
     decades:old?Object.fromEntries(v.decades.map(d=>[d,1])):{...v.decades},cats:{},tags:old?Object.fromEntries((v.boost||[]).map(t=>[t,1])):{...v.tags}};
   for(const[c,n]of Object.entries(v.cats||{}))if(n)(MAIN.includes(c)?f.cats:f.tags)[c]=n;
   for(const c of MAIN)if(f.tags[c]){f.cats[c]=f.tags[c];delete f.tags[c]} // chosen while it sat among the tags
@@ -999,7 +1027,8 @@ let gridPages,listPages,watchPages;
 function sorted(list,kind){
   const released=f=>/^\d{4}-/.test(f.date)?f.date:String(f.year), marked=f=>f.great||f.interesting?1:0, byTitle=(a,b)=>a.title.localeCompare(b.title);
   const orders={best:(a,b)=>marked(b)-marked(a)||points(b)-points(a)||byTitle(a,b),title:byTitle,
-    date:(a,b)=>released(b).localeCompare(released(a))||byTitle(a,b),random:(a,b)=>dice(a)-dice(b)};
+    date:(a,b)=>released(b).localeCompare(released(a))||byTitle(a,b),
+    added:(a,b)=>(b.saved||0)-(a.saved||0)||byTitle(a,b),random:(a,b)=>dice(a)-dice(b)};
   return[...list].sort(orders[kind]||orders.best);
 }
 function explore(fresh){
@@ -1015,7 +1044,7 @@ function watchList(fresh){
   const all=wanted();
   const found=filtered("w",wf,all,()=>watchList(true));
   const rows=sorted(found,wf.sort);
-  $("wTotal").textContent=all.length?total(found,all):"";$("wSort").parentElement.hidden=!all.length;setSort("wSort",wf.sort);
+  $("wTotal").textContent=all.length?total(found,all):"";$("wSort").parentElement.hidden=!all.length;setSort("wSort",wf.sort);$("wShuffle").hidden=wf.sort!=="random"||!all.length;
   (watchPages||=pager($("watch"),tile))(rows.map(f=>({f,plain:true})),fresh===true?0:$("watch").childElementCount);
   if(!rows.length)$("watch").append(el("p",all.length?"No films match.":"Nothing yet. Swipe a card up on Find.","mute"));
 }
@@ -1052,6 +1081,7 @@ const deal=()=>{seed=Math.random();explore(true)};
 $("xShuffle").onclick=deal;
 $("xSort").onchange=()=>{xf.sort=$("xSort").value;xf.save();$("xSort").blur();deal()};
 $("wSort").onchange=()=>{wf.sort=$("wSort").value;wf.save();watchList(true)};
+$("wShuffle").onclick=()=>{seed=Math.random();watchList(true)};
 /* ---------- film page ---------- */
 let current=null, editing=false, quickView=false, person=null, sheetReturn=false, pushed=0, backTo=0, fromView="exploreView";const stack=[];
 function similarity(a,b){
@@ -1165,7 +1195,8 @@ function replaceTextOnly(rec,typed){
 }
 /* put a film that is not saved yet into my films, as kept */
 function adopt(f){
-  const rec=clean({...f,v:VERSION,status:"yes"});
+  const rec=clean({...f,v:VERSION,status:"yes"}),old=films[idOf(rec)];
+  rec.saved=old?.status==="yes"&&old.saved?old.saved:Date.now();
   replaceTextOnly(rec,last.typed);put(rec);queue=queue.filter(x=>!known(x));
   return rec;
 }
@@ -1283,30 +1314,65 @@ async function fetchNew(f){
   entry.loading=false;
   if(current===id&&!$("filmView").hidden)similarList(films[id]||extra.get(id));
 }
+/* a short, ellipsed description of the Rediscover filters that are set */
+function filterText(){
+  const bits=[];
+  if(xf.watch)bits.push((xf.watch<0?"not ":"")+"to watch");
+  for(const [d,w] of Object.entries(xf.decades))if(w)bits.push((w<0?"not ":"")+d+"s");
+  for(const [c,w] of Object.entries({...xf.cats,...xf.tags}))if(w)bits.push((w<0?"not ":"")+c);
+  return bits.join(", ");
+}
+const SIM_SORTS=[["similar","Most similar"],["best","Best first"],["title","A to Z"],["date","Newest first"],["added","Recently saved"],["random","Random"]];
+function paintSimPop(f){
+  const box=$("simPop"), can=useTmdb()||!!sample, redo=()=>{xf.save();paintSimPop(f);similarList(f)};
+  const toggle=(label,on,fn,sub)=>{
+    const b=el("button",null,"selToggle"), t=el("span",label);
+    if(sub!=null){const l=el("span",sub||"no filters set","filterList");t.append(l)}
+    b.append(t,el("b",on?"On":"Off"));b.setAttribute("aria-pressed",on);b.onclick=fn;return b;
+  };
+  const sort=el("select");sort.id="simSort";sort.setAttribute("aria-label","Sort similar films by");
+  for(const [v,l] of SIM_SORTS)sort.append(new Option(l,v,false,v===xf.simSort));
+  sort.onchange=()=>{xf.simSort=sort.value;redo()};
+  const label=el("label","Sort by","mute");label.append(sort);
+  box.replaceChildren(
+    toggle("Also filter by",xf.inSimilar,()=>{xf.inSimilar=!xf.inSimilar;redo()},filterText()),
+    toggle("Add randomness",xf.simRandom,()=>{xf.simRandom=!xf.simRandom;redo()}),
+    ...(can?[toggle("Sprinkle in films not from saved",xf.fresh,()=>{xf.fresh=!xf.fresh;redo()})]:[]),
+    label);
+}
+function closeSimPop(){$("simPop").hidden=true;$("simOptions").setAttribute("aria-expanded","false")}
+$("simOptions").onclick=()=>{
+  const f=films[current]||extra.get(current), open=$("simPop").hidden;
+  if(open&&f)paintSimPop(f);$("simPop").hidden=!open;$("simOptions").setAttribute("aria-expanded",open);
+};
+addEventListener("pointerdown",e=>{if(!e.target.closest("#simPop,#simOptions"))closeSimPop()});
 function similarList(f){
   if(!f)return;
-  const after=fn=>()=>{fn();xf.save();similarList(f)};
   const can=useTmdb()||!!sample;
-  $("simToggles").replaceChildren(
-    ...(can?[chip("+ New films",xf.fresh,after(()=>xf.fresh=!xf.fresh))]:[]),
-    chip("Rediscover filters",xf.inSimilar,after(()=>xf.inSimilar=!xf.inSimilar)));
   const ok=x=>!xf.inSimilar||passes(x);
   const others=accepted().filter(x=>idOf(x)!==current&&ok(x));
+  const jitter=x=>xf.simRandom?(dice(x)-.5)*4:0;
   const close=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0)
-    .sort((a,b)=>(b.sim+quality(b.x)*1.5)-(a.sim+quality(a.x)*1.5)).map(o=>o.x);
-  let mineTiles=mix(close,others,7), newTiles=[], note="";
+    .sort((a,b)=>(b.sim+quality(b.x)*1.5+jitter(b.x))-(a.sim+quality(a.x)*1.5+jitter(a.x))).map(o=>o.x);
+  let mineTiles=mix(close,others,xf.simRandom?3:7), newTiles=[], note="";
   if(xf.fresh&&can){
     fetchNew(f);const e=newLike.get(idOf(f));
     newTiles=e.list.filter(x=>idOf(x)!==current&&!known(x)&&ok(x)).map(x=>({f:x,fresh:true}));
     note=e.loading?"Looking for new films…":e.error?"Could not get new films: "+e.error:newTiles.length?"Blue border: not in your films yet.":"No new films match.";
   }
   let tiles=[];
-  for(let i=0;i<Math.max(mineTiles.length,newTiles.length);i++)tiles.push(...[mineTiles[i],newTiles[i]].filter(Boolean));
+  if(xf.simSort==="similar"){
+    for(let i=0;i<Math.max(mineTiles.length,newTiles.length);i++)tiles.push(...[mineTiles[i],newTiles[i]].filter(Boolean));
+  }else{
+    const all=[...mineTiles,...newTiles], byFilm=new Map(all.map(t=>[t.f,t]));
+    tiles=sorted(all.map(t=>t.f),xf.simSort).map(x=>byFilm.get(x));
+  }
   $("simNote").textContent=note;
   $("similar").replaceChildren(...tiles.map(tile));
   if(!tiles.length&&!note)$("similar").append(el("p","Nothing similar yet.","mute"));
+  if(!$("simPop").hidden)paintSimPop(f);
 }
-const ROOTS=["selectionsView","swipeView","seenView","watchView","exploreView","moreView","howView"];
+const ROOTS=["swipeView","seenView","watchView","exploreView","moreView","howView"];
 /* remember where we are before going to a film or a person */
 function leave(){
   if(!$("filmView").hidden)stack.push({id:current,quick:quickView,y:scrollY});
@@ -1432,7 +1498,7 @@ async function makeRecs(){
   if(making||!ready)return;
   if(!sample&&!useTmdb()){say(hosted()?"Recommendations can't be made here.":"Add a TMDB key in Settings first.");return}
   if(!accepted().length){say("Save some films first.");return}
-  making=true;outcome="";progress="Looking at your films…";paintBusy();
+  making=true;outcome="";recsFailed=false;progress="Looking at your films…";paintBusy();
   await nextFrame(); // show that the tap registered before any work starts
   const before=storedRecs(), seen=new Set(before?.list.map(idOf)), used=settings();
   try{
@@ -1440,13 +1506,13 @@ async function makeRecs(){
     local.set("recs",{...r,at:Date.now(),used});bulk=null;
     const fresh=r.list.filter(f=>!seen.has(idOf(clean({...f,v:VERSION})))).length;
     outcome=!before?r.list.length+(r.list.length===1?" recommendation":" recommendations"):fresh?fresh+" new since last time":"Checked again: nothing new since last time";
-    say(outcome);
-  }catch(e){say("Could not make recommendations: "+(e.message||e.code))}
+    recsFailed=!r.list.length;say(outcome);
+  }catch(e){recsFailed=true;say("Could not make recommendations: "+(e.message||e.code))}
   making=false;paintRecs();
   if(outcome){const b=$("bRecs");b.textContent="✓ "+outcome;setTimeout(()=>{if(!making)b.textContent=GENERATE},3000)}
 }
 const GENERATE="Generate new recommendations";
-let outcome="", editing_=null;
+let outcome="", editing_=null, recsFailed=false;
 /* directors are known for every kept film; actors once a film has been looked up */
 function myPeople(){
   const cache=local.get("credits",{});
@@ -1522,9 +1588,10 @@ function paintRecs(){
   const stale=r&&r.used!==settings();
   $("recsNote").textContent=making?progress:!r?"Finds films by the directors and actors you keep coming back to."
     :stale?"Tap Generate to apply your changes."
-    :!followed(r.people,c).length?"No favourites yet: save at least two films by the same person, or mark a film great."
-    :list.length?list.length+(list.length===1?" film":" films")+", checked "+new Date(r.at).toLocaleString([],{dateStyle:"short",timeStyle:"short"}):"Nothing left to check. Generate again later.";
+    :!followed(r.people,c).length?""
+    :list.length?list.length+(list.length===1?" film":" films")+", checked "+new Date(r.at).toLocaleString([],{dateStyle:"short",timeStyle:"short"}):recsFailed?"Nothing new found. Try generating again later.":"";
   paintPeople(r);
+  $("recsNoFavs").hidden=!!followed(autoPeople(r,myPeople())).length;
   $("recs").replaceChildren(...list.map(f=>{
     const t=tile({f,fresh:true,quick:true});
     t.querySelector(".open span:last-child").textContent=[f.title,f.year,f.why].filter(Boolean).join(" · ");
@@ -1570,10 +1637,11 @@ function list(fresh){
 const textOnly=f=>(!f.year&&!f.undated)||(!f.tmdb&&!f.director&&!f.hook&&!f.genres.length&&!f.themes.length);
 const verdictText=(f,status)=>f.title+": "+(films[idOf(f)]?STATE[status].toLowerCase():"deleted");
 function setState(f,status){
+  if(status==="yes"&&f.status!=="yes"&&!f.saved)f.saved=Date.now();
   f.status=status;if(status!=="yes")f.watch=false;if(status==="no")f.great=f.interesting=f.seed=false;
   if(status!=="yes"&&textOnly(f))drop(f);else put(f);
 }
-function setMark(f,key){f[key]=!f[key];if(key==="watch"&&f.watch)f.status="yes";put(f)} // to watch is always a kept film
+function setMark(f,key){f[key]=!f[key];if(key==="watch"&&f.watch){if(f.status!=="yes"&&!f.saved)f.saved=Date.now();f.status="yes"}put(f)} // to watch is always a kept film
 const rowCache=new WeakMap();
 const rowSig=f=>[f.title,f.year,f.director,f.poster,f.status,f.watch,f.great,f.interesting].join("|");
 function cachedRow(f){
@@ -1625,14 +1693,16 @@ function menu(open){
   if(open){nav.hidden=$("shade").hidden=false;nav.classList.remove("out");$("shade").classList.remove("out");$("addSheet").hidden=true;return}
   if(nav.hidden){$("shade").hidden=true;return}
   nav.classList.add("out");$("shade").classList.add("out");
-  menuTimer=setTimeout(()=>{nav.hidden=true;nav.classList.remove("out");$("shade").classList.remove("out");if($("addSheet").hidden)$("shade").hidden=true},200);
+  menuTimer=setTimeout(()=>{nav.hidden=true;nav.classList.remove("out");$("shade").classList.remove("out");if($("addSheet").hidden)$("shade").hidden=true},130);
 }
 const TITLES={swipeView:"Find",seenView:"Saved",watchView:"Watch List",exploreView:"Rediscover",selectionsView:"All selections",moreView:"Settings",howView:"How to use"};
 /* Find has two modes: swipe through films, or films by the people you follow */
 function paintFindTab(){
   const people=findTab==="people";
+  document.querySelector(".seg").dataset.pos=people?1:0;
   $("swipePane").hidden=people;$("peoplePane").hidden=!people;
   for(const [id,on] of [["tabSwipe",!people],["tabPeople",people]]){$(id).classList.toggle("on",on);$(id).setAttribute("aria-pressed",on)}
+  paintSel();
   if($("swipeView").hidden)return;
   if(people)paintRecs();else{syncFilter();redraw()}
 }
@@ -1641,11 +1711,11 @@ function show(view){
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
   $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=!["swipeView","seenView"].includes(view);clearTimeout(tapTimer);tapped=null;paintPicking();if(view==="moreView")paintPosterInfo();closeSel();paintFilter();menu(false);say("");
-  if(view==="swipeView")paintFindTab();if(view==="seenView")list();if(view==="selectionsView")selectionsPage();if(view==="watchView"){watchList();enrich()}
+  if(view==="swipeView")paintFindTab();if(view==="seenView")list();if(view==="watchView"){watchList();enrich()}
   if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();if(view==="personView")personPage();
   scrollTo(0,0);bar.classList.remove("away");lastY=0;
 }
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;person=null;sheetReturn=false;selOpen=null;show(b.dataset.v)});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{$("selectionsView").hidden=true;stack.length=0;current=null;person=null;sheetReturn=false;selOpen=null;show(b.dataset.v)});
 $("bMenu").onclick=()=>menu(true);
 document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{resetAdd();$("addSheet").hidden=$("shade").hidden=false;$("aTitle").focus()});
 $("shade").onclick=$("bCancel").onclick=()=>{if(!$("tagSheet").hidden)closeTags();menu(false);$("addSheet").hidden=true;if(!$("swipeView").hidden){syncFilter();redraw()}};
@@ -1663,8 +1733,9 @@ const saveSel=()=>local.set("selState",{id:csel.id,name:csel.name,filter:csel.fi
 const filterOn=()=>csel.filter&&csel.films.size>0;
 const SELVIEWS=["swipeView","seenView","watchView","exploreView"];
 const onSelPage=()=>SELVIEWS.some(v=>!$(v).hidden);
+const onFilmPage=()=>!$("filmView").hidden||!$("personView").hidden;
 /* selecting happens on those four pages and on the film and person pages opened from them */
-const selecting=()=>csel.on&&(onSelPage()||(SELVIEWS.includes(fromView)&&(!$("filmView").hidden||!$("personView").hidden)));
+const selecting=()=>csel.on&&$("selectionsView").hidden&&(onSelPage()||onFilmPage());
 /* while selecting, a tap waits a moment to see whether a second one follows */
 let tapped=null, tapTimer=0;
 function tap(key,once,twice){
@@ -1689,11 +1760,12 @@ const syncFindFilter=()=>{if(ready&&!$("swipeView").hidden&&findTab==="swipe"){s
 let naming=false;
 function closeSel(){$("selPop").hidden=$("selPanel").hidden=true;naming=false}
 function paintSel(){
-  const n=csel.films.size, here=onSelPage(), b=$("bSel"), fb=$("bSelFilter");
+  const n=csel.films.size, here=onSelPage()||onFilmPage(), b=$("bSel");
   b.hidden=!here;b.classList.toggle("active",csel.on);
   $("bSelN").textContent=n;$("bSelN").hidden=!n;
   b.setAttribute("aria-label","Selection"+(n?", "+count(n):""));
-  fb.hidden=!here||!filterOn();fb.classList.toggle("on",!$("swipeView").hidden); // lit up on Find, where it acts
+  // the funnel shows only where the filter acts: the swipe side of Find
+  b.classList.toggle("filtering",filterOn()&&!$("swipeView").hidden&&findTab==="swipe");
   if(!$("selPanel").hidden&&!naming)paintPanel();
 }
 function paintPanel(){
@@ -1723,7 +1795,7 @@ function paintPanel(){
     row.append(el("span",x.title+(x.year?" ("+x.year+")":"")));rm.append(lucide("x"));rm.setAttribute("aria-label","Remove "+x.title);
     rm.onclick=()=>{csel.films.delete(id);saveSel();paintPicking()};row.append(rm);list.append(row);
   }
-  const all=el("button","All selections");all.onclick=()=>{closeSel();openSelections()};
+  const all=el("button","All selections");all.onclick=()=>openSelections("panel");
   box.replaceChildren(head,actions,filter,select,...(n?[list]:[]),all);
 }
 function saveCurrent(name){
@@ -1742,15 +1814,27 @@ function loadSelection(s){
   Object.assign(csel,{id:s.id,name:s.name,filter:false,on:true});csel.films=new Map(s.films.map(x=>[idOf(card(x)),x]));saveSel();
   paintSel();say("\u201c"+s.name+"\u201d is now your current selection. Use the selection button to change it.");
 }
-function openSelections(){stack.length=0;current=null;person=null;sheetReturn=false;selOpen=null;show("selectionsView")}
+/* the dialog sits over the current page, which stays untouched; closing brings back the popover it was opened from */
+let selReturn=null;
+function openSelections(from){
+  selReturn=from||null;selOpen=null;closeSel();
+  $("selectionsView").hidden=false;selectionsPage();$("selectionsView").scrollTop=0;
+}
+function closeSelections(reopen=true){
+  $("selectionsView").hidden=true;selOpen=null;
+  if(reopen&&selReturn==="panel"){paintPanel();$("selPanel").hidden=false}
+  else if(reopen&&selReturn==="pop")$("selPop").hidden=false;
+  selReturn=null;paintSel();
+}
+$("selClose").append(lucide("x"));$("selClose").onclick=()=>closeSelections();
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("selectionsView").hidden)closeSelections()});
 $("bSel").onclick=()=>{
   const open=!$("selPop").hidden||!$("selPanel").hidden;
   closeSel();if(open)return;
   if(csel.films.size||csel.on){paintPanel();$("selPanel").hidden=false}else $("selPop").hidden=false;
 };
-$("selNew").onclick=()=>{closeSel();newSelection()};
-$("selAll").onclick=()=>{closeSel();openSelections()};
-$("bSelFilter").onclick=()=>{csel.filter=false;saveSel();paintSel();syncFindFilter();say("Find is no longer filtered by the selection.")};
+$("selNew").onclick=()=>{closeSel();newSelection();paintPanel();$("selPanel").hidden=false};
+$("selAll").onclick=()=>openSelections("pop");
 function selectionsPage(){
   const all=selections(), sel=all.find(s=>s.id===selOpen);
   $("selList").hidden=!!sel;$("selOne").hidden=!sel;ready_=null;
@@ -1760,7 +1844,7 @@ function selectionsPage(){
       const b=el("button",null,"selCard"), text=el("span",s.name), thumbs=el("div",null,"thumbs");
       text.append(el("small",count(s.films.length)+" · "+new Date(s.at).toLocaleDateString()));
       thumbs.append(...s.films.slice(0,5).map(f=>poster(card(f))));b.append(text,thumbs);
-      b.onclick=()=>{selOpen=s.id;selectionsPage();scrollTo(0,0)};return b;
+      b.onclick=()=>{selOpen=s.id;selectionsPage();$("selectionsView").scrollTop=0};return b;
     }));
     if(!all.length)$("selList").append(el("p","No selections yet. Tap the selection button at the top right, then + New.","mute"));
     return;
@@ -1775,7 +1859,7 @@ function selectionsPage(){
 }
 const openSelection=()=>selections().find(s=>s.id===selOpen);
 $("selBack").onclick=()=>{selOpen=null;selectionsPage()};
-$("selEdit").onclick=()=>loadSelection(openSelection());
+$("selEdit").onclick=()=>{const sel=openSelection();closeSelections(false);selReturn=null;loadSelection(sel);paintPanel();$("selPanel").hidden=false};
 $("selName").onchange=()=>{
   const all=selections(), sel=all.find(s=>s.id===selOpen);
   sel.name=$("selName").value.trim()||sel.name;$("selName").value=sel.name;local.set("selections",all);
@@ -2044,7 +2128,7 @@ $("file").onchange=async e=>{
     }
     const done="Imported "+got.length+" films.";
     if(hosted()){
-      got.forEach(put);Object.assign(xf,filters("explore"));Object.assign(wf,filters("watchFilters"));
+      importing=true;got.forEach(put);importing=false;Object.assign(xf,filters("explore"));Object.assign(wf,filters("watchFilters"));
       queue=queue.filter(f=>!known(f));redraw();say(done);
     }else{ // save once, then start again from what was saved
       for(const f of got)films[idOf(f)]=f;
@@ -2091,32 +2175,51 @@ async function paintPosterInfo(){
 }
 
 /* ---------- how to use: a small markdown page ---------- */
-const HOWTO=`# How to use
+const HOWTO=`> :bookmark: **Moviz** helps you find back the great movies you have seen and save them into a list.
+> :leaf: Easily explore your saved movies to get good movie ideas for you and your friends.
+> :book-open: Also keep a handy watch list for the new movies you want to see.
 
-moviz is your catalogue of the good films you have seen, plus a watch list of the ones you want to see. It helps you find back films you forgot and stumble on new ones like them.
+## :compass: Find
+Swipe around to start adding new movies.
+- [[→ Save|yes]] A movie you like. It goes to Saved.
+- [[↑ To watch|want]] A movie you want to see. It goes to your Watch List.
+- [[← Pass|dunno]] Not sure. Skip it for now.
+- [[↓ Never|no]] Not for you. It will not come back.
 
-## What it is for
-- **Remember the good ones.** Save the films you loved, so you can recommend them to friends or watch them again.
-- **Build a watch list.** Mark the films you want to see and find them in one place.
-- **Find films again.** Search and filter what you saved to bring back a film you had forgotten.
-- **Discover new films.** Get suggestions close to what you already love.
+Switch to **By people** to see movies from the directors and actors you follow.
 
-## The workflow
-1. **Find films.** Swipe through suggestions, or look at new films from the directors and actors you follow.
-2. **Decide on each one.** Save it if it is a good film, add it to your watch list if you want to see it, pass if you are unsure, never if it is not for you.
-3. **Mark the best.** Star the great films and flag the interesting ones, so they rise to the top.
-4. **Use your catalogue.** Browse, search and filter what you saved, and make selections to share with friends.
+## :bookmark: Saved
+Your catalogue of the movies you said yes to. Search and filter it to find back a movie you forgot. Open a movie to change your verdict, mark it :star: great or :bang: interesting, add :eye: to watch, and add your own tags. Changes apply right away.
+
+## :book-open: Watch List
+The movies you want to see, as posters. Sort and filter them, and choose your next one.
+
+## :leaf: Rediscover
+Browse your saved movies as posters to get ideas for you and your friends. Filter by decade, kind and tag, then sort or shuffle. Open a movie and scroll down to see similar ones.
+
+## :settings: Settings
+Film data keys, backup and restore, and a button to refresh the app.
+
+## :square-check: Selections
+The button at the top right of Find, Saved, Watch List and Rediscover. Tap **+ New**, double tap movies to collect them, then save the group under a name to share with friends. You can also use it to steer what Find shows.
 
 ## Your data
 Everything stays on this device. Export a backup from Settings from time to time.`;
 function md(src){
   const out=document.createDocumentFragment();let list=null;
-  const inline=(parent,t)=>t.split(/(\*\*[^*]+\*\*)/).forEach(p=>{if(/^\*\*[^*]+\*\*$/.test(p))parent.append(el("strong",p.slice(2,-2)));else if(p)parent.append(p)});
+  const icon_=n=>LUCIDE[n]?lucide(n):icon(n);
+  const inline=(parent,t)=>t.split(/(\*\*[^*]+\*\*|\[\[[^\]|]+\|\w+\]\]|:[a-z-]+:)/).forEach(p=>{
+    let m;
+    if(/^\*\*[^*]+\*\*$/.test(p))parent.append(el("strong",p.slice(2,-2)));
+    else if(m=p.match(/^\[\[([^\]|]+)\|(\w+)\]\]$/))parent.append(el("span",m[1],"tag "+m[2]));
+    else if(m=p.match(/^:([a-z-]+):$/))parent.append(icon_(m[1]));
+    else if(p)parent.append(p)});
   for(const line of src.trim().split("\n")){
-    const h=line.match(/^(#{1,3})\s+(.*)/), li=line.match(/^(?:[-*]|\d+\.)\s+(.*)/);
+    const h=line.match(/^(#{1,3})\s+(.*)/), li=line.match(/^(?:[-*]|\d+\.)\s+(.*)/), lead=line.match(/^>\s+(.*)/);
     if(li){const tag=/^\d/.test(line)?"ol":"ul";if(list?.localName!==tag){list=el(tag);out.append(list)}const x=el("li");inline(x,li[1]);list.append(x);continue}
     list=null;
-    if(h){const x=el("h"+h[1].length);inline(x,h[2]);out.append(x)}
+    if(lead){const x=el("div",null,"lead");const t=el("span");inline(t,lead[1].replace(/^:[a-z-]+:\s*/,""));const ic=lead[1].match(/^:([a-z-]+):/);if(ic)x.append(icon_(ic[1]));x.append(t);out.append(x)}
+    else if(h){const x=el("h"+h[1].length);inline(x,h[2]);out.append(x)}
     else if(line.trim()){const x=el("p");inline(x,line);out.append(x)}
   }
   return out;
