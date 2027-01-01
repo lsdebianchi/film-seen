@@ -1220,10 +1220,9 @@ function filmPage(){
   if(!mine)fillIn(current,f);
   const always=fromView==="seenView"; // films opened from Saved are ready to edit, with no Edit button
   const direct=quick||always;
-  const marksRow=el("div",null,"flags");marksRow.append(!mine?"Not in your films":f.status==="yes"?(quick?"Saved":""):STATE[f.status]);
   const edit=toggle(editing?"Done":"Edit",editing,()=>{editing=!editing},filmPage);edit.style.margin="8px 0";
   const heading=el("h2",f.title);heading.append(markIcons(f,"flags",true));
-  $("detail").replaceChildren(hero,heading,el("div",[f.year||"",scoreText(f)].filter(Boolean).join(" · "),"mute"),peopleRow(current,f),marksRow,
+  $("detail").replaceChildren(hero,heading,el("div",[f.year||"",scoreText(f)].filter(Boolean).join(" · "),"mute"),peopleRow(current,f),
     ...(f.hook?[el("p",f.hook)]:[]),tagList(f,mine&&(direct||editing)),...(direct?[editSection(f)]:[edit,...(editing?[editSection(f)]:[])]));
   $("bBackBottom").hidden=!always;
   const exploring=fromView==="exploreView";
