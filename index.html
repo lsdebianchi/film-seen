@@ -9,8 +9,9 @@
 <meta name="theme-color" content="#f5f2ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icon.png">
-<meta name="claude:search" content="A personal catalogue of films worth recommending. Swipe cards to keep, save to watch, skip or reject them, star the great ones, then explore them as a poster grid.">
+<meta name="claude:search" content="A personal catalogue of films worth recommending. Swipe cards to save, add to your watch list, skip or reject them, star the great ones, then rediscover them as a poster grid.">
 <style>
+@font-face{font-family:"Redaction";src:url("fonts/redaction-latin-700-normal.woff2") format("woff2");font-weight:700;font-display:swap}
 :root{color-scheme:light dark;--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%231d1b18' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");--bg:#f5f2ec;--card:#fff;--ink:#1d1b18;--mute:#756e62;--line:#e4ddcf;--yes:#1f8f55;--no:#c8432f;--gold:#b7791f;--blue:#2a7fc1;--shadow:0 8px 28px rgba(40,30,10,.10)}
 @media(prefers-color-scheme:dark){:root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23f0ebe1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");--bg:#121110;--card:#1e1c19;--ink:#f0ebe1;--mute:#a49d8f;--line:#35312b;--yes:#55c68c;--no:#ee7763;--gold:#e2a84b;--blue:#6db3e8;--shadow:0 8px 28px rgba(0,0,0,.45)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -34,23 +35,34 @@ h3{margin:0 0 6px;font-size:16px}
 header{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:8;margin:-8px -10px 0;padding:8px 10px 6px;background:var(--bg);transition:transform .2s}
 header.away{transform:translateY(-100%)}
 header h1{margin:0;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-header button{padding:6px 10px;font-size:14px}header #bMenu{padding:6px 8px;line-height:0}
-.tools{margin-left:auto;display:flex;gap:6px;flex:none;white-space:nowrap}header #bFilter{min-width:38px;line-height:0;gap:4px}#bFilter .ic{width:18px;height:18px}#bFilter.on{background:#6b4fbb;border-color:#6b4fbb;color:#fff;line-height:1}
+header button{padding:6px 10px;font-size:14px}header #bMenu,header #bAddTop{padding:6px 8px;line-height:0}
+header #bSel,header #bSelFilter{padding:6px 8px;line-height:0}
+#bSel{position:relative}#bSel.active{border-color:var(--blue);color:var(--blue)}
+#bSel .n{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--blue);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+#bSelFilter{color:var(--mute)}#bSelFilter .ic{width:18px;height:18px}#bSelFilter.on{background:#6b4fbb;border-color:#6b4fbb;color:#fff}
+.tools{margin-left:auto;display:flex;gap:6px;flex:none;white-space:nowrap}
 .pop{position:fixed;top:52px;right:max(10px,calc(50vw - 230px));width:240px;z-index:9;display:flex;flex-direction:column;gap:6px}.pop p{margin:0}
-.shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10}
-nav{position:fixed;top:0;bottom:0;left:0;width:min(78vw,300px);z-index:11;display:flex;flex-direction:column;gap:4px;padding:18px 12px;background:var(--card);box-shadow:var(--shadow);overflow-y:auto}
-nav strong{padding:0 12px 12px;font-size:22px}
-nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;font-weight:600}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;animation:fadeIn .2s}
+.shade.out{animation:fadeOut .2s forwards}
+nav{position:fixed;top:0;bottom:0;left:0;width:min(78vw,300px);z-index:11;display:flex;flex-direction:column;gap:4px;padding:18px 12px;background:var(--card);box-shadow:var(--shadow);overflow-y:auto;animation:slideIn .28s cubic-bezier(.2,.8,.2,1)}
+nav.out{animation:slideOut .2s ease-in forwards}
+nav strong{padding:0 12px 14px;font:700 34px/1.1 Redaction,Georgia,serif;letter-spacing:.01em}
+nav button{flex:none;display:flex;align-items:center;gap:14px;border:0;text-align:left;padding:14px 12px;font-size:17px;font-weight:600;animation:itemIn .34s both;animation-delay:calc(var(--i,0)*40ms + 80ms)}
+nav.out button{animation:none}
+nav .howBtn{margin-top:auto}
+@keyframes slideIn{from{transform:translateX(-100%)}}@keyframes slideOut{to{transform:translateX(-100%)}}
+@keyframes itemIn{from{opacity:0;transform:translateX(-16px)}}@keyframes fadeIn{from{opacity:0}}@keyframes fadeOut{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){nav,nav button,.shade{animation:none!important}}
 .sheet{position:fixed;left:0;right:0;top:6vh;max-height:86vh;max-height:86dvh;overflow-y:auto;max-width:440px;margin:0 auto;z-index:11;width:calc(100% - 28px)}
 .pick{display:flex;gap:6px;margin-top:8px}.pick .main{flex:1;min-width:0;display:flex;gap:10px;align-items:center;padding:8px;text-align:left}
 .pick .toFilter{flex:none;width:52px;padding:0;display:flex;align-items:center;justify-content:center}
 #found img,#found .blank{flex:none;width:44px;height:66px;object-fit:cover;border-radius:6px;background:var(--line);font-size:8px}
-#found .main span{display:block;min-width:0}#bSuggest{width:100%;margin-top:8px}
+#found .main span{display:block;min-width:0}
 #msg{position:fixed;left:14px;right:14px;bottom:14px;max-width:452px;margin:0 auto;padding:10px 14px;border-radius:12px;background:var(--ink);color:var(--bg);text-align:center;z-index:12;pointer-events:none}
 #msg:empty{display:none}
 
 /* find */
-#swipe{position:relative;display:flex;flex-direction:column;padding:8px;height:clamp(380px,calc(100vh - 158px),900px);height:clamp(380px,calc(100dvh - 158px),900px);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#swipe{position:relative;display:flex;flex-direction:column;padding:8px;height:clamp(380px,calc(100vh - 212px),900px);height:clamp(380px,calc(100dvh - 212px),900px);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .art{flex:1;min-height:0;display:flex;justify-content:center;margin-bottom:6px}
 .art img,.art .blank{height:100%;aspect-ratio:2/3;max-width:100%;object-fit:cover;border-radius:12px;background:var(--line)}
 .blank{display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-weight:700;color:var(--mute);overflow:hidden}
@@ -86,14 +98,20 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .tile img,.tile .blank{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:var(--line);font-size:13px}
 .tile span{font-size:12px;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .tile.wild img,.tile.wild .blank{outline:2px solid rgba(135,125,105,.45);outline-offset:3px}
-.badge{position:absolute;top:5px;left:5px;display:flex;gap:4px;padding:2px 6px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:700;pointer-events:none}
-.badge .ic{width:13px;height:13px}.badge .star{fill:#e2a84b;color:#e2a84b}
+/* marks on a poster: the eye on top, star / bang / funnel fused below it, all in the top right corner */
+.tileMarks{position:absolute;top:4px;right:4px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+.badge{display:flex;flex-direction:column;align-items:center;gap:7px;padding:7px 5px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff}
+.badge .ic{width:14px;height:14px}.badge .star{fill:#e2a84b;color:#e2a84b}
 .eye{width:32px;height:32px;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);color:rgba(255,255,255,.6)}
 .eye.on{background:#2a7fc1;color:#fff}
 .eye .ic{width:18px;height:18px}
 .tile .eye{display:flex;position:absolute;top:4px;right:4px;width:26px;height:26px;pointer-events:none}.tile .eye .ic{width:16px;height:16px}
+.tile .tileMarks .eye{position:static}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
-.chips{scrollbar-width:none;margin:6px 0}.chips::-webkit-scrollbar{display:none}
+.chips{scrollbar-width:none;margin:6px 0}
+.chips .ic{width:14px;height:14px}
+#xToggles,#wToggles{min-height:31px}
+.chips button.clear{gap:4px;border-color:var(--no);color:var(--no)}.chips::-webkit-scrollbar{display:none}
 #bRecs:active{transform:scale(.97);opacity:.8}
 #selOne button.busy::before,#bRecs.busy::before,#bRefill.busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -104,68 +122,102 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .favHead{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.favHead h4{margin:0;font-size:13px}
 #xShuffle{flex:none;width:34px;height:34px;padding:0;border-radius:99px;display:flex;align-items:center;justify-content:center}#xShuffle[hidden]{display:none}#xShuffle .ic{margin:0;width:18px;height:18px}
 .sortRow>:first-child{margin-right:auto}
-body.picking section{padding-bottom:90px}body.picking #msg{bottom:calc(env(safe-area-inset-bottom) + 84px)}
-#pickBar{position:fixed;left:0;right:0;bottom:0;z-index:7;max-width:480px;margin:0 auto;display:flex;gap:8px;align-items:center;padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);background:var(--card);box-shadow:var(--shadow)}
-#pickBar[hidden]{display:none}#pickBar input{flex:1;min-width:0;margin:0;font-size:16px}#pickBar button{flex:none}
 .tile.picked,.hero.picked{position:relative}.tile.picked>.open>:first-child,.hero.picked>:first-child{outline:3px solid var(--blue);outline-offset:1px}
 .tile.picked::after,.hero.picked::after{content:"✓";position:absolute;right:5px;top:0;margin-top:calc(150% - 31px);width:26px;height:26px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
 .hero.picked::after{right:calc(20% + 6px);top:auto;bottom:6px;margin:0}.hero.small.picked::after{right:calc(30% + 6px)}
 h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middle}
-#useRow{display:flex;gap:8px;margin-top:10px}
 .btnSel{position:relative;flex:1;min-width:0;padding:10px 8px;background:var(--card);border:1px solid var(--line);border-radius:12px;white-space:nowrap;cursor:pointer}.btnSel[hidden]{display:none}.btnSel .ic{width:18px;height:18px}
 .btnSel select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
 .btnSel.on{border-color:#6b4fbb;color:#6b4fbb;font-weight:600}.btnSel:has(select:disabled){opacity:.4}
 .selCard{display:block;width:100%;text-align:left;margin-bottom:10px}.selCard small{display:block;color:var(--mute);font-weight:400}
 .thumbs{display:flex;gap:6px;margin-top:8px}.thumbs>*{width:18%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;overflow:hidden;font-size:10px}
 #selName,#selText{width:100%;box-sizing:border-box;font-size:16px;margin:8px 0}#selOne .row{flex-wrap:wrap;gap:8px;margin:8px 0}
-.sortRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}.sortRow select{width:auto;margin:0;padding:4px 18px 4px 0;border:0;background-color:transparent;background-position:right center;color:inherit;font-size:16px;font-weight:600;text-align:right;text-align-last:right}
+.sortRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}/* the sort menu looks like the film count beside it: same size, muted; the real select sits invisibly on top */
+.sortPick{position:relative;display:inline-flex;align-items:center;gap:2px;font-size:14px;font-weight:400;color:var(--mute);white-space:nowrap;cursor:pointer}
+.sortPick .ic{width:14px;height:14px}
+.sortPick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;border:0;font-size:16px}
 .chips select{flex:none;width:auto;padding:4px 26px 4px 8px;font-size:16px;border-radius:99px}
 .chips button.not{border-color:var(--no);color:var(--no);text-decoration:line-through}
+.seg{display:flex;gap:4px;padding:3px;margin:4px 0 8px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.seg button{flex:1;border:0;background:none;padding:8px 6px;font-size:14px;font-weight:600;color:var(--mute);border-radius:11px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.prose h1{margin:8px 0 10px;font:700 36px/1.1 Redaction,Georgia,serif}.prose h2{margin:22px 0 6px;font-size:16px}.prose p,.prose li{margin:0 0 8px}.prose ul,.prose ol{margin:0 0 8px;padding-left:22px}
 .tile.new img,.tile.new .blank{outline:2px solid rgba(60,140,220,.6);outline-offset:3px}
-.swipeRow{position:relative;margin-bottom:8px;border-radius:20px;overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 88px}
-.film{position:relative;padding:10px;box-shadow:none;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .2s}
-.film.drag{transition:none}
-.quick{position:absolute;top:0;bottom:0;display:flex;visibility:hidden}
-.quick.verdicts{right:0;width:160px}.quick.signals{left:0;width:256px}
-.quick.shown{visibility:visible}
-.quick button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;border:0;border-radius:0;color:#fff;font-weight:700;font-size:14px}
-.signals button{font-size:10px;background:#6f685c}
-.signals .great.on{background:#a56a12}.signals .great.on .ic{fill:currentColor}
-.signals .interesting.on{background:#1f6aa5}.signals .seed.on{background:#6b4fbb}.signals .watch.on{background:#2a7fc1}
-.quick .qYes{background:#1b7a47}.quick .qDunno{background:#a56a12}.quick .qNo{background:#b53826}
+.rowWrap{content-visibility:auto;contain-intrinsic-size:auto 76px;border-bottom:1px solid var(--line)}
+.film{padding:8px 2px;cursor:pointer}
+.rowWrap.picked{background:rgba(42,127,193,.14)}
+.rowText{flex:1;min-width:0}.rowText strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rowText .mute{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.rowMarks{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;width:20px}
+.rowMarks .ic{width:16px;height:16px}.rowMarks .watch{color:var(--blue)}.rowMarks .star{fill:var(--gold);color:var(--gold)}.rowMarks .bang{color:var(--gold)}
 .head{display:flex;gap:10px;align-items:center}
-.thumbWrap{position:relative;flex:none;width:44px;height:66px}
-.thumb{width:44px;height:66px;border-radius:6px;background:var(--line);object-fit:cover;font-size:8px}
+.thumbWrap{position:relative;flex:none;width:40px;height:60px}
+.thumb{width:40px;height:60px;border-radius:6px;background:var(--line);object-fit:cover;font-size:8px}
 .thumbWrap .eye{position:absolute;top:-4px;right:-6px;width:20px;height:20px;pointer-events:none}.thumbWrap .eye .ic{width:12px;height:12px}
 .flags{display:flex;gap:6px;align-items:center;color:var(--gold);font-weight:600;font-size:14px}.flags .ic{width:16px;height:16px;stroke-width:3}.flags .star{stroke-width:2}.flags .star{fill:currentColor}
 .detailWrap{position:relative;margin-top:8px}
 .hero img,.hero .blank{display:block;width:60%;margin:8px auto;aspect-ratio:2/3;object-fit:cover;border-radius:14px;background:var(--line)}
 .hero .blank{display:flex}
 .hero.small img,.hero.small .blank{width:40%}
-.corner{position:absolute;top:0;right:0;display:flex;flex-direction:column;gap:8px}
-.corner .eye{width:40px;height:40px}
 .passRest{width:100%;margin-top:18px}
 .people{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.people button{padding:5px 11px;font-size:13px;border-radius:99px}.people .mute{margin-left:2px}
 #favs .chips{flex-wrap:wrap;overflow:visible;align-items:center}#favs .link{border:0;background:transparent;padding:4px 0;font-weight:600;box-shadow:none}
 .tile .quickAdd{position:absolute;top:4px;right:4px;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1b7a47;border-color:#1b7a47;color:#fff}
+/* film page: edit controls */
+.editBox{margin-top:6px}
+.verdict{display:flex;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:10px 0 8px;background:var(--card)}
+.verdict button{flex:1;border:0;border-radius:0;padding:12px 6px;font-weight:600;color:var(--mute);background:none}
+.verdict button+button{border-left:1px solid var(--line)}
+.verdict button:active{transform:none}
+.verdict .vNo.on{background:var(--no);color:var(--bg)}
+.verdict .vPass.on{background:color-mix(in srgb,var(--blue) 72%,var(--card));color:var(--bg)}
+.verdict .vSave.on{background:var(--yes);color:var(--bg)}
+.iconRow{display:flex;gap:8px;margin:8px 0}
+.iconRow .mk{flex:1;height:46px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--mute)}
+.iconRow .mk.watch.on{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+.iconRow .mk.great.on{background:var(--card);border-color:var(--gold);color:var(--gold);box-shadow:inset 0 0 0 100px rgba(214,158,46,.2)}
+.iconRow .mk.great.on .ic{fill:currentColor}
+.iconRow .mk.interesting.on{background:var(--card);border-color:var(--blue);color:var(--blue);box-shadow:inset 0 0 0 100px rgba(42,127,193,.2)}
+.newTagLine{margin-top:8px}
+.tagAdd{padding:3px 12px;font-size:13px;border-radius:99px;border-style:dashed;color:var(--mute)}
+#tagInput{flex:1;min-width:0}
+.sub{margin:16px 0 8px;font-size:13px}
+.tagRow{display:flex;flex-wrap:wrap;gap:8px}
+.tagChip{display:inline-flex;align-items:center;gap:2px;padding:2px 2px 2px 14px;border:1px solid var(--line);border-radius:99px;background:var(--card)}
+.tagX{width:38px;height:38px;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:none;color:var(--mute)}
+.tagPick{padding:9px 14px;border-radius:99px}
+#bBackBottom{margin-top:36px}
+.flags .watch{color:var(--blue);stroke-width:2.4}
+.ic.bang{stroke-width:3.4} /* the exclamation mark is bolder, to match the other icons */
+/* selection */
+#selPanel{width:min(340px,calc(100vw - 20px));max-height:78vh;overflow-y:auto}
+.selHead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.selHead strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selHead button,.selRow button{width:32px;height:32px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;flex:none}
+.selActions{display:flex;gap:6px}.selActions button{flex:1;padding:8px 6px;font-size:14px}
+.selToggle{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:9px 12px;font-size:14px}
+.selToggle b{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line)}
+.selToggle[aria-pressed=true]{border-color:#6b4fbb;color:#6b4fbb;font-weight:600}.selToggle[aria-pressed=true] b{background:#6b4fbb;border-color:#6b4fbb;color:#fff}
+.selList{max-height:32vh;overflow-y:auto;margin:2px 0}
+.selRow{display:flex;align-items:center;gap:6px;font-size:14px;border-bottom:1px solid var(--line)}
+.selRow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 0}.selRow small{color:var(--mute)}
+.modePill{position:absolute;top:14px;left:10px;z-index:2;display:flex;gap:6px;align-items:center;padding:5px 10px;border:0;border-radius:99px;background:#6b4fbb;color:#fff;font-size:13px;max-width:calc(100% - 70px)}
+.modePill .ic{width:14px;height:14px}
+#swipe.picked{outline:3px solid var(--blue);outline-offset:-3px}
 </style>
 </head>
 <body>
-<header><button id="bMenu" aria-label="Menu" class="iconed" data-icon="menu"></button><h1 id="title">Find</h1><div class="tools"><button id="bFilter" class="iconed" data-icon="funnel" aria-label="Find queue mode"></button><button id="bAddTop" class="addOpen">Manual find</button><button id="bSelect" hidden>Select</button></div></header>
-<div id="filterPop" class="card pop" hidden>
-  <strong>Find queue</strong><p id="filterInfo" class="mute"></p>
-  <button id="fSkip">Automatic</button><button id="fUse">Manual</button><button id="fClaude"></button><button id="fClear">Clear manual picks</button>
-</div>
+<header><button id="bMenu" aria-label="Menu" class="iconed" data-icon="menu"></button><h1 id="title">Find</h1><div class="tools"><button id="bSelFilter" class="iconed" aria-label="Find is filtered by the selection: tap to turn off" hidden></button><button id="bSel" class="iconed" aria-label="Selection"><span id="bSelN" class="n" hidden></span></button><button id="bAddTop" class="addOpen iconed" data-icon="plus" aria-label="Manual find"></button></div></header>
+<div id="selPop" class="card pop" hidden><button id="selNew">+ New</button><button id="selAll">All selections</button></div>
+<div id="selPanel" class="card pop" hidden></div>
 <div id="shade" class="shade" hidden></div>
 <nav id="menu" hidden>
   <strong>moviz</strong>
   <button data-v="swipeView" class="on">Find</button>
-  <button data-v="seenView">List</button>
-  <button data-v="exploreView">Explore</button>
-  <button data-v="recsView">New recommendations</button>
-  <button data-v="watchView">To watch <span id="wanted"></span></button>
-  <button data-v="selectionsView">My selections</button>
+  <button data-v="seenView">Saved</button>
+  <button data-v="watchView">Watch List</button>
+  <button data-v="exploreView">Rediscover</button>
   <button data-v="moreView">Settings</button>
+  <button data-v="howView" class="howBtn">How to use</button>
 </nav>
 <div id="who" class="full" hidden>
   <div class="fullHead"><div class="row"><h3 id="whoTitle"></h3><button id="whoDone" class="on">Done</button></div>
@@ -178,30 +230,50 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
   <input id="aTitle" placeholder="Title"><div class="row"><input id="aYear" inputmode="numeric" placeholder="Year (optional)"></div>
   <div class="row"><button id="bAdd" class="on" style="flex:1">Search</button><button id="bCancel">Close</button></div>
   <div id="found"></div>
-  <button id="bSuggest" class="iconed" hidden></button>
+</div>
+<div id="tagSheet" class="card sheet" hidden>
+  <h3>Tags</h3>
+  <p id="tagTitle" class="mute"></p>
+  <form id="tagForm" class="row nowrap"><input id="tagInput" placeholder="New tag" autocomplete="off" autocapitalize="none" enterkeyhint="done" maxlength="40"><button class="on">Add</button></form>
+  <h4 class="mute sub">On this film</h4>
+  <div id="tagOn" class="tagRow"></div>
+  <div id="tagOtherBox"><h4 class="mute sub">Your other tags, tap to add</h4><div id="tagOther" class="tagRow"></div></div>
+  <div class="row"><button id="tagDone" class="on" style="flex:1;margin-top:12px">Done</button></div>
 </div>
 <div id="msg" role="status"></div>
 
 <section id="swipeView">
-  <div id="swipe" class="card"></div>
-  <div class="marks">
-    <button id="bUndo" class="iconed" data-icon="undo" disabled>Undo</button>
-    <button id="bGreat" class="mark great iconed" data-icon="star" aria-label="Great"></button>
-    <button id="bInteresting" class="mark interesting iconed" data-icon="bang" aria-label="Interesting"></button>
+  <div class="seg" role="group" aria-label="Find mode"><button id="tabSwipe">By swipe</button><button id="tabPeople">By people</button></div>
+  <div id="swipePane">
+    <div id="swipe" class="card"></div>
+    <div class="marks">
+      <button id="bUndo" class="iconed" data-icon="undo" disabled>Undo</button>
+      <button id="bGreat" class="mark great iconed" data-icon="star" aria-label="Great"></button>
+      <button id="bInteresting" class="mark interesting iconed" data-icon="bang" aria-label="Interesting"></button>
+    </div>
+    <div class="legend">→ save · ↑ to watch · ← pass · ↓ never</div>
+    <button id="bMore" class="quiet">Refill find queue</button>
   </div>
-  <div class="legend">→ keep · ↑ to watch · ← pass · ↓ never</div>
-  <button id="bMore" class="quiet">Refill find queue</button>
+  <div id="peoplePane" hidden>
+    <button id="bRecs" class="on" style="width:100%">Generate new recommendations</button>
+    <div class="sortRow"><span class="mute">Films from</span><label class="sortPick"><span id="recYearsText"></span><select id="recYears" aria-label="How far back">
+      <option value="1">the last year</option><option value="2">the last 2 years</option><option value="3">the last 3 years</option><option value="5">the last 5 years</option><option value="10">the last 10 years</option><option value="20">the last 20 years</option><option value="0">any time</option></select></label></div>
+    <p id="recsNote" class="mute"></p>
+    <div id="favs"></div>
+    <div id="recs" class="grid"></div>
+    <div id="recsMore"></div>
+  </div>
 </section>
 
 <section id="exploreView" hidden>
   <button id="xClaude" class="on" style="width:100%;margin-bottom:8px" hidden></button>
   <input id="xq" type="search" placeholder="Keywords: revenge, miyazaki, 1990s…">
-  <div id="xToggles" class="chips"></div>
   <div id="xDecades" class="chips"></div>
   <div id="xCats" class="chips"></div>
   <div id="xTags" class="chips"></div>
-  <div class="sortRow"><span id="xTotal" class="mute"></span><select id="xSort" aria-label="Sort by">
-    <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option><option value="random">Random</option></select><button id="xShuffle" class="iconed" data-icon="refresh" aria-label="Shuffle again" hidden></button></div>
+  <div id="xToggles" class="chips"></div>
+  <div class="sortRow"><span id="xTotal" class="mute"></span><label class="sortPick"><span id="xSortText"></span><select id="xSort" aria-label="Sort by">
+    <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option><option value="random">Random</option></select></label><button id="xShuffle" class="iconed" data-icon="refresh" aria-label="Shuffle again" hidden></button></div>
   <div id="grid" class="grid"></div>
 </section>
 <section id="selectionsView" hidden>
@@ -212,19 +284,23 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
     <div class="row"><button id="shareImage" class="on"></button><button id="sharePdf"></button><button id="shareText"></button></div>
     <textarea id="selText" rows="6" hidden></textarea>
     <div id="selGrid" class="grid"></div>
-    <div class="row"><button id="selEdit">Add or remove films</button><button id="selDelete"></button></div>
+    <div class="row"><button id="selEdit">Use as current selection</button><button id="selDelete"></button></div>
   </div>
 </section>
 
 <section id="watchView" hidden>
   <input id="wq" type="search" placeholder="Keywords: revenge, miyazaki, 1990s…">
-  <div id="wToggles" class="chips"></div>
   <div id="wDecades" class="chips"></div>
   <div id="wCats" class="chips"></div>
   <div id="wTags" class="chips"></div>
-  <div class="sortRow"><span id="wTotal" class="mute"></span><select id="wSort" aria-label="Sort by">
-    <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option></select></div>
+  <div id="wToggles" class="chips"></div>
+  <div class="sortRow"><span id="wTotal" class="mute"></span><label class="sortPick"><span id="wSortText"></span><select id="wSort" aria-label="Sort by">
+    <option value="best">Best first</option><option value="title">A to Z</option><option value="date">Newest first</option></select></label></div>
   <div id="watch" class="grid"></div>
+</section>
+
+<section id="howView" hidden>
+  <div id="how" class="prose"></div>
 </section>
 
 <section id="filmView" hidden>
@@ -232,15 +308,9 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
   <p id="whyBanner" hidden></p>
   <div class="detailWrap">
     <div id="detail"></div>
-    <div class="corner">
-      <button id="bEye" class="eye" data-icon="eye" aria-label="To watch"></button>
-    </div>
-  </div>
-  <div id="useRow">
-    <label id="selAdd" class="btnSel iconed" data-icon="bookmark" hidden>Add to selection<select id="selPick" aria-label="Add to selection"></select></label>
-    <label id="queueBtn" class="btnSel iconed" data-icon="funnel">Find queue<select id="queuePick" aria-label="Find queue"></select></label>
   </div>
   <div id="similarBox"><h3 style="margin-top:18px">Similar films</h3><div id="simToggles" class="chips"></div><p id="simNote" class="mute"></p><div id="similar" class="grid"></div></div>
+  <button id="bBackBottom" class="iconed" data-icon="back" hidden>Back</button>
 </section>
 
 <section id="personView" hidden>
@@ -250,18 +320,7 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
   <div id="personMore"></div>
 </section>
 
-<section id="recsView" hidden>
-  <button id="bRecs" class="on" style="width:100%">Generate new recommendations</button>
-  <div class="sortRow"><span class="mute">Films from</span><select id="recYears" aria-label="How far back">
-    <option value="1">the last year</option><option value="2">the last 2 years</option><option value="3">the last 3 years</option><option value="5">the last 5 years</option><option value="10">the last 10 years</option><option value="20">the last 20 years</option><option value="0">any time</option></select></div>
-  <p id="recsNote" class="mute"></p>
-  <div id="favs"></div>
-  <div id="recs" class="grid"></div>
-  <div id="recsMore"></div>
-</section>
-
 <section id="seenView" hidden>
-  <div class="row"><button class="addOpen" style="flex:1">Manual find</button></div>
   <input id="q" type="search" placeholder="Search title, director, theme…">
   <div class="row nowrap"><select id="fState"></select><select id="fTag"></select></div>
   <p id="total" class="mute"></p>
@@ -270,10 +329,9 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 
 <section id="moreView" hidden>
   <div id="appBox" class="card panel">
-    <h3>App</h3>
+    <h3>General</h3>
     <div class="row"><button id="bUpdate">Refresh app</button></div>
-    <p class="mute">Use any time. It doesn't mean an update is waiting. Your data stays.</p>
-    <p id="posterInfo" class="mute" hidden></p>
+    <p class="mute">Reload the app and apply eventual updates.</p>
   </div>
   <div class="card panel">
     <h3>AI suggest</h3>
@@ -298,9 +356,9 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
     <p class="mute">Optional. Free from omdbapi.com. With it, Find ranks by Metascore.</p>
     <input id="okey" type="password" autocomplete="off" placeholder="OMDb API key"><div class="row"><button id="bOkey">Save key</button><button data-copy="okey">Copy key</button></div>
   </div>
+  <p id="posterInfo" class="mute" hidden></p>
 </section>
 
-<div id="pickBar" hidden><input id="pickName" aria-label="Name of this selection" autocomplete="off"><button id="pickSave" class="on">Save</button><button id="pickCancel">Cancel</button></div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -445,8 +503,21 @@ const strings=a=>Array.isArray(a)?a.map(String):[];
 const ICONS={menu:"M4 7h16M4 12h16M4 17h16",undo:"M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",back:"M15 5l-7 7 7 7",bookmark:"M6 3h12v18l-6-4-6 4zM12 7v6M9 10h6",refresh:"M20 11a8 8 0 1 0-2.4 6.7M20 4v7h-7",shuffle:"M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5",plus:"M12 5v14M5 12h14",expand:"M12 11v6M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",close:"M6 15l6-6 6 6",
   funnel:"M3 5h18l-7 8v6l-4-2v-4z",
   star:"M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z",bang:"M12 4v10M12 19.5h.01",eye:"M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"};
-function icon(name,cls){const n="http://www.w3.org/2000/svg",g=document.createElementNS(n,"svg"),d=document.createElementNS(n,"path");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic"+(cls?" "+cls:""));g.setAttribute("aria-hidden","true");d.setAttribute("d",ICONS[name]);g.append(d);return g}
+function icon(name,cls){const n="http://www.w3.org/2000/svg",g=document.createElementNS(n,"svg"),d=document.createElementNS(n,"path");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic"+(cls?" "+cls:"")+(name==="bang"?" bang":""));g.setAttribute("aria-hidden","true");d.setAttribute("d",ICONS[name]);g.append(d);return g}
 document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
+/* Lucide icons (lucide.dev, ISC licence): paste more from lucide-static/icons/NAME.svg, inner markup only */
+const LUCIDE={"compass":"<circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/>","bookmark":"<path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/>","layout-grid":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/> <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/> <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/> <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>","layers":"<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/> <path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/> <path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/>","settings":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>","circle-help":"<circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\"/> <path d=\"M12 17h.01\"/>","x":"<path d=\"M18 6 6 18\"/> <path d=\"m6 6 12 12\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>"};
+LUCIDE["list-checks"]="<path d=\"M13 5h8\"/> <path d=\"M13 12h8\"/> <path d=\"M13 19h8\"/> <path d=\"m3 17 2 2 4-4\"/> <path d=\"m3 7 2 2 4-4\"/>";
+function lucide(name){const g=document.createElementNS("http://www.w3.org/2000/svg","svg");g.setAttribute("viewBox","0 0 24 24");g.setAttribute("class","ic");g.setAttribute("aria-hidden","true");g.innerHTML=LUCIDE[name]||"";return g}
+/* the icon of each menu entry: change a name here */
+LUCIDE["book-open"]="<path d=\"M12 5v16\"/> <path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\"/>";
+LUCIDE["leaf"]="<path d=\"M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20\"/> <path d=\"M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13\"/>";
+LUCIDE["square-check"]="<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"m16 9-5.5 5.5L8 12\"/>";
+const MENU_ICONS={swipeView:"compass",seenView:"bookmark",watchView:"book-open",exploreView:"leaf",moreView:"settings",howView:"book-open"};
+document.querySelectorAll("nav button").forEach((b,i)=>{b.prepend(lucide(MENU_ICONS[b.dataset.v]));b.style.setProperty("--i",i)});
+document.querySelectorAll(".sortPick").forEach(l=>l.append(lucide("chevron-down")));
+$("bSel").prepend(lucide("square-check"));$("bSelFilter").prepend(icon("funnel"));
+function setSort(id,v){const e=$(id);if(e.value!==v)e.value=v;$(id+"Text").textContent=e.selectedOptions[0]?.textContent||""}
 
 /* ---------- data format ----------
    v1: status "yes" (accepted) | "dunno" | "no" (rejected), plus watch, great, interesting.
@@ -560,12 +631,13 @@ const freshMovie=m=>{const f={title:m.title,year:yearOf(m),tmdb:m.id};return !kn
 const detailsAll=async list=>(await Promise.allSettled(list.map(m=>details(m.id)))).map(x=>x.value).filter(Boolean);
 
 /* ---------- suggestions ---------- */
-const seedFilms=()=>Object.values(films).filter(f=>f.seed&&f.status!=="no");
+/* the films of the current selection guide the find queue while the filter is on */
+const seedFilms=()=>[...csel.films.values()].map(x=>{const c=card(x);return films[idOf(c)]||c}).filter(f=>f.status!=="no");
 const claudeList=()=>local.get("claudeList",[]).map(card).filter(f=>!known(f));
-/* how the find queue fills: auto, manual (my picks) or claude (the pasted list) */
+/* how the find queue fills: auto, manual (the current selection) or claude (the pasted list) */
 function mode(){
-  const m=local.get("findMode",local.get("filterOn",false)?"manual":"auto");
-  return m==="manual"&&seedFilms().length?m:m==="claude"&&claudeList().length?m:"auto";
+  if(filterOn()&&seedFilms().length)return "manual";
+  return local.get("findMode","auto")==="claude"&&claudeList().length?"claude":"auto";
 }
 const filtering=()=>mode()==="manual";
 const TMDB_GENRES=["action","adventure","animation","comedy","crime","documentary","drama","family","fantasy","history","horror","music","mystery","romance","sci-fi","thriller","war","western"];
@@ -668,10 +740,11 @@ function topUp(){
   if(dry||queueKey.startsWith("claude:"))return;
   if(useTmdb()?queue.filter(f=>!f.starter).length<8:queue.length<8&&history.length)more(true);
 }
+/* Puts films like this one at the front of the find queue. No button calls it for now. */
 async function addSimilar(f){
   if(!f||!ready)return;
   if(!useTmdb()&&!sample){say(hosted()?"The find queue can't be filled here.":"Add a TMDB key in Settings first.");return}
-  $("queuePick").disabled=true;say("Finding films like "+f.title+"…",true);
+  say("Finding films like "+f.title+"…",true);
   try{
     let list;
     if(useTmdb()){
@@ -687,7 +760,6 @@ async function addSimilar(f){
     const add=addToQueue(list,true);add.forEach(x=>x.from=f.title);keep(add); // from: counted on the card
     say(add.length?add.length+(add.length===1?" film":" films")+" from "+f.title+" added to the find queue":"No new films from "+f.title+" for the find queue.");
   }catch(e){say("Could not fill the find queue: "+(e.message||e.code))}
-  $("queuePick").disabled=false;
 }
 
 /* ---------- posters ---------- */
@@ -714,6 +786,8 @@ function preload(){
 }
 
 /* ---------- find ---------- */
+let findTab=local.get("findTab","swipe")==="people"?"people":"swipe";
+const setTab=t=>{findTab=t;local.set("findTab",t)};
 const sw=$("swipe");let x0=null,y0=0,dx=0,dy=0, openCard="", marks={id:"",great:false,interesting:false};
 function redraw(){if(x0==null&&!leaving)draw()}
 /* right keep, left dunno, up to watch, down reject */
@@ -726,7 +800,7 @@ function tint(x,y=0){
 }
 function marksFor(f){if(marks.id!==idOf(f))marks={id:idOf(f),great:false,interesting:false};return marks}
 function paintMarks(){
-  const f=queue[0];
+  const f=queue[0];sw.classList.toggle("picked",selecting()&&!!f&&csel.films.has(idOf(f)));
   for(const [id,key] of [["bGreat","great"],["bInteresting","interesting"]]){
     const on=!!f&&marksFor(f)[key];$(id).classList.toggle("on",on);$(id).setAttribute("aria-pressed",on);$(id).disabled=!f;
   }
@@ -747,18 +821,22 @@ function draw(){
     const b=el("button",busy?"Finding films…":"Refill find queue","on");b.id="bRefill";b.disabled=busy;b.classList.toggle("busy",busy);b.onclick=()=>more();
     sw.append(el("p","The find queue is empty.","mute"),b);return;
   }
-  if(!f){sw.append(el("p",!ready?"Loading…":busy?"Filling the find queue from your manual picks…":!sample&&!useTmdb()?"Manual mode needs a TMDB key (Settings).":"Nothing new from your manual picks. Pick more films, or switch to automatic.","mute"));return}
+  if(!f){sw.append(el("p",!ready?"Loading…":busy?"Filling the find queue from your selection…":!sample&&!useTmdb()?"Filtering by a selection needs a TMDB key (Settings).":"Nothing new from your selection. Select more films, or turn the filter off.","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
   sw.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director,scoreText(f)].filter(Boolean).join(" · "),"mute clamp director"));
   const info=el("button",null,"round");info.append(icon(open?"close":"expand"));
   info.setAttribute("aria-label",open?"Hide details":"Show details");info.onclick=toggleCard;
   if(open){const tags=el("div",null,"tags");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));if(f.hook)sw.append(el("p",f.hook,"clamp hook"));sw.append(tags)}
+  if(queueKey.startsWith("claude:")){
+    const pill=el("button",null,"modePill");pill.append(el("span","AI suggest · "+queue.length+" left"),lucide("x"));
+    pill.setAttribute("aria-label","Leave AI suggest");pill.onclick=()=>useMode("auto");sw.append(pill);
+  }
   const similar=queue.filter(x=>x.from).length;
   if(similar){
     const count=el("div",null,"similarLeft");
     count.append(el("span","Similar to "+(f.from||queue.find(x=>x.from).from)),el("strong",similar+" left"));sw.append(count);
   }
-  sw.append(info,el("div","KEEP","stamp yes"),el("div","PASS","stamp dunno"),el("div","TO WATCH","stamp want"),el("div","NEVER","stamp no"));
+  sw.append(info,el("div","SAVE","stamp yes"),el("div","PASS","stamp dunno"),el("div","TO WATCH","stamp want"),el("div","NEVER","stamp no"));
   preload();
 }
 const FLY={yes:[1,0],dunno:[-1,0],want:[0,-1],no:[0,1]};
@@ -772,7 +850,7 @@ function answer(way){
     history.push({f,marks:m});
     put(clean({...f,v:VERSION,status:kept?"yes":way,watch:way==="want",great:way!=="no"&&m.great,interesting:way!=="no"&&m.interesting}));
     leaving=false;$("bUndo").disabled=false;draw();topUp();
-    if(f.from&&!queue.some(x=>x.from))say("That was the last similar film. Back to "+(queueKey.startsWith("claude:")?"AI suggest.":queueKey?"manual.":"automatic."));
+    if(f.from&&!queue.some(x=>x.from))say("That was the last similar film. Back to "+(queueKey.startsWith("claude:")?"AI suggest.":queueKey?"the selection.":"automatic."));
   },180);
 }
 $("bUndo").onclick=()=>{if(leaving)return;const last=history.pop();if(!last)return;drop(last.f);queue.unshift(last.f);marks=last.marks;$("bUndo").disabled=!history.length;draw()};
@@ -781,13 +859,13 @@ sw.onpointerdown=e=>{if(leaving||!queue.length||e.target.closest("button"))retur
 sw.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;dy=e.clientY-y0;sw.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/30}deg)`;tint(dx,dy)};
 function release(cancel){
   if(x0==null)return;x0=null;
-  if(!cancel&&Math.hypot(dx,dy)<8){sw.style.transform="";toggleCard()}
+  if(!cancel&&Math.hypot(dx,dy)<8){sw.style.transform="";if(selecting())tap("card",toggleCard,()=>{const f=queue[0];if(f)pick(f)});else toggleCard()}
   else if(!cancel&&Math.max(Math.abs(dx),Math.abs(dy))>90)answer(way(dx,dy));
   else{sw.style.transition="transform .2s";sw.style.transform="";tint(0)}
 }
 sw.onpointerup=()=>release();sw.onpointercancel=()=>release(true);
 addEventListener("keydown",e=>{
-  if($("swipeView").hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if($("swipeView").hidden||findTab!=="swipe"||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   const w={ArrowRight:"yes",ArrowLeft:"dunno",ArrowUp:"want",ArrowDown:"no"}[e.key];
   if(w){e.preventDefault();answer(w)}
 });
@@ -798,9 +876,10 @@ function toggle(label,on,fn,after){const b=el("button",label,on?"on":"");b.oncli
 const ALIAS={"science fiction":"sci-fi","animated":"animation"};
 const baseTags=f=>[...new Set([...f.genres,...f.themes,...f.mine].map(t=>ALIAS[t.toLowerCase()]||t.toLowerCase()))];
 const tagsOf=f=>[...(f.great?["great"]:[]),...(f.interesting?["interesting"]:[]),...(f.watch?["to watch"]:[]),...baseTags(f)];
-function markIcons(f,cls){
+function markIcons(f,cls,withWatch){ // always in the order watch, great, interesting
   const box=el("div",null,cls);
-  if(f.great)box.append(icon("star","star"));if(f.interesting)box.append(icon("bang"));if(f.seed)box.append(icon("funnel"));
+  if(withWatch&&f.watch)box.append(icon("eye","watch"));
+  if(f.great)box.append(icon("star","star"));if(f.interesting)box.append(icon("bang"));
   return box;
 }
 function watchBadge(){const e=el("span",null,"eye on");e.setAttribute("role","img");e.setAttribute("aria-label","To watch");e.append(icon("eye"));return e}
@@ -836,6 +915,7 @@ function passes(f,s=xf){
     &&MAIN.every(c=>meets(s.cats[c],isMain(f,c)))&&Object.entries(s.tags).every(([t,w])=>meets(w,hasTag(f,t)));
 }
 const cap=t=>t[0].toUpperCase()+t.slice(1);
+function clearChip(fn){const b=chip("Clear all filters",false,fn);b.prepend(lucide("x"));b.classList.add("iconed","clear");return b}
 function chip(label,on,fn){const b=toggle(label,on,fn,()=>{});b.setAttribute("aria-pressed",on);return b}
 /* a tap goes ignored → only → without → ignored */
 function tri(label,state,key,done){
@@ -869,10 +949,12 @@ function tile({f,wild,fresh,plain,quick,scored}){
   open.append(img,el("span",f.title+(scored&&points(f)?" · "+(f.meta||f.vote):"")));t.dataset.id=idOf(f);
   const go=()=>openFilm(idOf(f),quick);
   open.onclick=()=>selecting()?tap(open,go,()=>pick(f)):go();
-  if(selecting()&&picking.films.has(idOf(f)))t.classList.add("picked");
+  if(selecting()&&csel.films.has(idOf(f)))t.classList.add("picked");
   t.append(open);
-  if(f.watch&&!plain)t.append(watchBadge());
-  if(f.great||f.interesting||f.seed)t.append(markIcons(f,"badge"));
+  const stack=el("div",null,"tileMarks");
+  if(f.watch&&!plain)stack.append(watchBadge());
+  if(f.great||f.interesting)stack.append(markIcons(f,"badge"));
+  if(stack.childElementCount)t.append(stack);
   t.load=()=>findPoster(f,()=>{const n=poster(f);img.replaceWith(n);img=n});
   if(watcher)watcher.observe(t);
   return t;
@@ -893,11 +975,10 @@ function pager(box,make){
 /* draws the filter rows of a page (p is its id prefix) over the films it can show; returns those that pass */
 function filtered(p,s,all,redraw,extras=[]){
   const after=fn=>()=>{fn();s.save();redraw()}, done=after(()=>{});
-  $(p+"Toggles").replaceChildren(...extras,
-    ...(s.empty()?[]:[chip("✕ Clear",false,after(s.clear))]));
+  $(p+"Toggles").replaceChildren(...(s.empty()?[]:[clearChip(after(s.clear))]));
   const decades=[...new Set([...all.map(period).filter(Boolean),...Object.keys(s.decades).map(Number)])].sort((a,b)=>b-a);
   $(p+"Decades").replaceChildren(...decades.map(d=>tri(d===EARLY?"Before 1930":d+"s",s.decades,d,done)));
-  $(p+"Cats").replaceChildren(...MAIN.map(c=>tri(c==="short"?"Short films":cap(c),s.cats,c,done)));
+  $(p+"Cats").replaceChildren(...extras,...MAIN.map(c=>tri(c==="short"?"Short films":cap(c),s.cats,c,done)));
   /* common genres first, then my marks and the most frequent tags; the rest sit in the menu */
   const counts={};all.forEach(f=>tagsOf(f).forEach(t=>counts[t]=(counts[t]||0)+1));
   if(counts.music){counts.musical=(counts.musical||0)+counts.music}
@@ -924,18 +1005,18 @@ function sorted(list,kind){
 function explore(fresh){
   const all=accepted(), watch={v:xf.watch};
   const found=filtered("x",xf,all,()=>explore(true),[tri("To watch",watch,"v",()=>{xf.watch=watch.v||0;xf.save();explore(true)})]);
-  $("xTotal").textContent=total(found,all);if($("xSort").value!==xf.sort)$("xSort").value=xf.sort;
+  $("xTotal").textContent=total(found,all);setSort("xSort",xf.sort);
   $("xShuffle").hidden=xf.sort!=="random";
-  (gridPages||=pager($("grid"),tile))(sorted(found,xf.sort).map(f=>({f,scored:xf.sort==="best"})),fresh===true?0:$("grid").childElementCount);
-  if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Keep some films on Find first.","mute"));
+  (gridPages||=pager($("grid"),tile))(sorted(found,xf.sort).map(f=>({f})),fresh===true?0:$("grid").childElementCount);
+  if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Save some films on Find first.","mute"));
   paintPicking();
 }
 function watchList(fresh){
   const all=wanted();
   const found=filtered("w",wf,all,()=>watchList(true));
   const rows=sorted(found,wf.sort);
-  $("wTotal").textContent=all.length?total(found,all):"";$("wSort").hidden=!all.length;if($("wSort").value!==wf.sort)$("wSort").value=wf.sort;
-  (watchPages||=pager($("watch"),tile))(rows.map(f=>({f,plain:true,scored:wf.sort==="best"})),fresh===true?0:$("watch").childElementCount);
+  $("wTotal").textContent=all.length?total(found,all):"";$("wSort").parentElement.hidden=!all.length;setSort("wSort",wf.sort);
+  (watchPages||=pager($("watch"),tile))(rows.map(f=>({f,plain:true})),fresh===true?0:$("watch").childElementCount);
   if(!rows.length)$("watch").append(el("p",all.length?"No films match.":"Nothing yet. Swipe a card up on Find.","mute"));
 }
 /* fill in director, keywords and synopsis for films that only have short tags */
@@ -981,21 +1062,66 @@ function similarity(a,b){
   if(n&&a.year&&Math.abs(a.year-b.year)<=5)n+=.5;
   return n;
 }
-const STATE={yes:"Kept",dunno:"Passed",no:"Never"};
-function tagList(f){const t=el("div");[...f.genres,...f.themes,...f.mine].forEach(x=>t.append(el("span",x,"tag")));return t}
-function editor(f){
-  const flags=el("div",null,"row");
-  if(f.status!=="no")for(const [key,name,label] of MARKS.filter(m=>m[0]!=="seed")){
-    const b=toggle(label,f[key],()=>setMark(f,key),filmPage);b.classList.add("iconed");b.prepend(icon(name));flags.append(b);
-  }
-  const state=el("div",null,"row nowrap");
-  for(const [s,label] of [["yes","Keep"],["dunno","Pass"],["no","Never"]]){
-    const b=toggle(label,f.status===s,()=>{setState(f,s);if(!films[idOf(f)])setTimeout(()=>say(verdictText(f,s)),150)},filmPage);b.style.flex=1;state.append(b);
-  }
-  const mine=el("input");mine.placeholder="My tags, comma separated";mine.value=f.mine.join(", ");
-  mine.onchange=()=>{f.mine=mine.value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);put(f)};
-  return[state,flags,mine,tagList(f)];
+const STATE={yes:"Saved",dunno:"Passed",no:"Never"};
+function tagList(f,editable){
+  const t=el("div");[...f.genres,...f.themes,...f.mine].forEach(x=>t.append(el("span",x,"tag")));
+  if(editable){const line=el("div",null,"newTagLine"),b=el("button","+ new tag","tagAdd");b.onclick=()=>openTags(f);line.append(b);t.append(line)}
+  return t;
 }
+/* the edit controls: the verdict (never, pass, save), then the watch, great and interesting toggles.
+   On a film that is not saved yet, the first tap saves it. */
+const VERDICTS=[["no","Never","vNo"],["dunno","Pass","vPass"],["yes","Save","vSave"]];
+const TOGGLES=[["watch","eye","To watch"],["great","star","Great"],["interesting","bang","Interesting"]];
+function editSection(f){
+  const now=films[current]||null, had=!!now;
+  const record=()=>{const rec=films[current]||adopt(f);current=idOf(rec);return rec};
+  const group=el("div",null,"verdict");group.setAttribute("role","group");group.setAttribute("aria-label","Verdict");
+  for(const [status,label,cls] of VERDICTS){
+    const on=had&&now.status===status, b=el("button",label,cls+(on?" on":""));b.setAttribute("aria-pressed",on);
+    b.onclick=()=>{
+      if(on)return;
+      const rec=record();setState(rec,status);paintFilter();
+      if(!had||!films[idOf(rec)])say(verdictText(rec,status));
+      filmPage();
+    };
+    group.append(b);
+  }
+  const icons=el("div",null,"iconRow");
+  for(const [key,name,label] of TOGGLES){
+    const on=had&&!!now[key], b=el("button",null,"mk "+key+(on?" on":""));
+    b.append(icon(name));b.setAttribute("aria-label",label);b.title=label;b.setAttribute("aria-pressed",on);b.disabled=had&&now.status==="no";
+    b.onclick=()=>{
+      const rec=record();setMark(rec,key);paintFilter();
+      const text=key==="watch"?(rec.watch?"Added to Watch List":"Removed from Watch List"):!had?rec.title+": saved, "+label.toLowerCase():"";
+      if(text)say(text);
+      filmPage();
+    };
+    icons.append(b);
+  }
+  const box=el("div",null,"editBox");box.append(group,icons);return box;
+}
+/* ---------- my tags on a film ---------- */
+let tagFilm="";
+function openTags(f){tagFilm=idOf(f);paintTags();$("tagInput").value="";$("tagSheet").hidden=$("shade").hidden=false;$("tagSheet").scrollTop=0;$("tagInput").focus()}
+function closeTags(){tagFilm="";$("tagSheet").hidden=true;$("shade").hidden=true;if(!$("filmView").hidden)filmPage()}
+function addTags(f,text){
+  const add=text.split(",").map(x=>x.trim().toLowerCase().slice(0,40)).filter(Boolean);
+  if(!add.length)return;
+  f.mine=[...new Set([...f.mine,...add])];put(f);paintTags();
+}
+function paintTags(){
+  const f=films[tagFilm];if(!f){closeTags();return}
+  $("tagTitle").textContent=f.title;
+  $("tagOn").replaceChildren(...(f.mine.length?f.mine.map(t=>{
+    const c=el("span",t,"tagChip"),x=el("button",null,"tagX");x.append(lucide("x"));x.setAttribute("aria-label","Remove "+t);
+    x.onclick=()=>{f.mine=f.mine.filter(y=>y!==t);put(f);paintTags()};c.append(x);return c;
+  }):[el("span","None yet","mute")]));
+  const other=[...new Set(Object.values(films).flatMap(x=>x.mine))].filter(t=>!f.mine.includes(t)).sort();
+  $("tagOtherBox").hidden=!other.length;
+  $("tagOther").replaceChildren(...other.map(t=>{const b=el("button","+ "+t,"tagPick");b.onclick=()=>addTags(f,t);return b}));
+}
+$("tagForm").onsubmit=e=>{e.preventDefault();const f=films[tagFilm];if(!f)return;addTags(f,$("tagInput").value);$("tagInput").value="";$("tagInput").focus()};
+$("tagDone").onclick=closeTags;
 function filmPage(){
   paintWhy();
   const f=films[current]||extra.get(current);
@@ -1004,16 +1130,18 @@ function filmPage(){
   const hero=el("div",null,"hero");hero.append(poster(f));
   findPoster(f,filmPage);
   hero.onclick=()=>{if(selecting())tap(hero,null,()=>pick(films[current]||extra.get(current)))};
-  if(selecting()&&picking.films.has(current))hero.classList.add("picked");
+  if(selecting()&&csel.films.has(current))hero.classList.add("picked");
   const mine=!!films[current], quick=!mine||quickView;
   if(quick)hero.classList.add("small");
   if(!mine)fillIn(current,f);
-  const marksRow=el("div",null,"flags");marksRow.append(!mine?"Not in your films":f.status==="yes"?(f.watch?"To watch":quick?"Kept":""):STATE[f.status]);
+  const always=fromView==="seenView"; // films opened from Saved are ready to edit, with no Edit button
+  const direct=quick||always;
+  const marksRow=el("div",null,"flags");marksRow.append(!mine?"Not in your films":f.status==="yes"?(quick?"Saved":""):STATE[f.status]);
   const edit=toggle(editing?"Done":"Edit",editing,()=>{editing=!editing},filmPage);edit.style.margin="8px 0";
-  const heading=el("h2",f.title);heading.append(markIcons(f,"flags"));paintSelAdd(f);paintQueuePick(f);
+  const heading=el("h2",f.title);heading.append(markIcons(f,"flags",true));
   $("detail").replaceChildren(hero,heading,el("div",[f.year||"",scoreText(f)].filter(Boolean).join(" · "),"mute"),peopleRow(current,f),marksRow,
-    ...(quick?decide(f):[]),...(f.hook?[el("p",f.hook)]:[]),...(quick?[tagList(f)]:[edit,...(editing?editor(f):[tagList(f)])]));
-  $("bEye").hidden=quick||f.status!=="yes";$("bEye").classList.toggle("on",!!f.watch);$("bEye").setAttribute("aria-pressed",!!f.watch);
+    ...(f.hook?[el("p",f.hook)]:[]),tagList(f,mine&&(direct||editing)),...(direct?[editSection(f)]:[edit,...(editing?[editSection(f)]:[])]));
+  $("bBackBottom").hidden=!always;
   const exploring=fromView==="exploreView";
   $("similarBox").hidden=!exploring;
   if(exploring)similarList(f);
@@ -1040,28 +1168,6 @@ function adopt(f){
   const rec=clean({...f,v:VERSION,status:"yes"});
   replaceTextOnly(rec,last.typed);put(rec);queue=queue.filter(x=>!known(x));
   return rec;
-}
-/* quick choices: verdict first, then marks. Nothing is saved until one is tapped. */
-function decide(f){
-  const mine=!!films[current], verdict=el("div",null,"row nowrap"), marks=el("div",null,"row nowrap");
-  for(const [label,status,watch] of [["Keep","yes",false],["To watch","yes",true],["Pass","dunno",false],["Never","no",false]]){
-    const b=el("button",label,mine&&f.status===status&&!!f.watch===watch?"on":"");b.style.flex=1;
-    b.onclick=()=>{
-      const rec=mine?films[current]:adopt(f);current=idOf(rec);
-      rec.watch=watch;setState(rec,status);paintFilter();
-      say(watch?rec.title+": kept, to watch":verdictText(rec,status));filmPage();
-    };
-    verdict.append(b);
-  }
-  for(const [key,name,label] of MARKS.filter(m=>m[0]==="great"||m[0]==="interesting")){
-    const b=el("button",null,"iconed"+(mine&&f[key]?" on":""));b.append(icon(name),label);b.style.flex=1;b.disabled=mine&&f.status==="no";
-    b.onclick=()=>{
-      const rec=mine?films[current]:adopt(f);current=idOf(rec);
-      setMark(rec,key);paintFilter();if(!mine)say(rec.title+": kept, "+label.toLowerCase());filmPage();
-    };
-    marks.append(b);
-  }
-  return[verdict,marks];
 }
 /* after looking through a list: pass on everything in it that is not in my films */
 let bulk=null;
@@ -1143,17 +1249,17 @@ function paintPerson(p,e){
   const more=e.loading?null:passRest(e.list,personKey(p),()=>{const y=scrollY;paintPerson(p,e);scrollTo(0,y)});
   $("personMore").replaceChildren(...(more?[more]:[]));
   const what=p.role==="director"?"Directed by ":"With ";
-  $("personNote").textContent=e.loading?"Loading films…":e.error?"Could not load: "+e.error:!e.list.length?"No films found.":e.list.length+(e.list.length===1?" film ":" films ")+what.toLowerCase()+p.name+". Blue border: not in your films; + keeps it.";
+  $("personNote").textContent=e.loading?"Loading films…":e.error?"Could not load: "+e.error:!e.list.length?"No films found.":e.list.length+(e.list.length===1?" film ":" films ")+what.toLowerCase()+p.name+". Blue border: not in your films; + saves it.";
   $("person").replaceChildren(...e.list.map(f=>{
     const have=findFilm(f), t=tile(have?{f:have,quick:true}:{f,fresh:true,quick:true});
     t.querySelector(".open span:last-child").textContent=[f.title,f.year||"No date",have&&have.status!=="yes"&&STATE[have.status]].filter(Boolean).join(" · ");
     if(!have){
-      const add=el("button",null,"quickAdd");add.append(icon("plus"));add.setAttribute("aria-label","Keep "+f.title);
+      const add=el("button",null,"quickAdd");add.append(icon("plus"));add.setAttribute("aria-label","Save "+f.title);
       add.onclick=async()=>{
         add.disabled=true;let full=f;
         if(useTmdb()){try{full={...card(await details(f.tmdb)),undated:f.undated}}catch{say("Could not load that film. Try again.");add.disabled=false;return}}
         if(findFilm(full))return;
-        const rec=adopt(full);say("Kept "+rec.title);if(person===p&&!$("personView").hidden){const y=scrollY;paintPerson(p,e);scrollTo(0,y)}
+        const rec=adopt(full);say("Saved "+rec.title);if(person===p&&!$("personView").hidden){const y=scrollY;paintPerson(p,e);scrollTo(0,y)}
       };
       t.append(add);
     }
@@ -1183,7 +1289,7 @@ function similarList(f){
   const can=useTmdb()||!!sample;
   $("simToggles").replaceChildren(
     ...(can?[chip("+ New films",xf.fresh,after(()=>xf.fresh=!xf.fresh))]:[]),
-    chip("Explore filters",xf.inSimilar,after(()=>xf.inSimilar=!xf.inSimilar)));
+    chip("Rediscover filters",xf.inSimilar,after(()=>xf.inSimilar=!xf.inSimilar)));
   const ok=x=>!xf.inSimilar||passes(x);
   const others=accepted().filter(x=>idOf(x)!==current&&ok(x));
   const close=others.map(x=>({x,sim:similarity(f,x)})).filter(o=>o.sim>0)
@@ -1200,22 +1306,7 @@ function similarList(f){
   $("similar").replaceChildren(...tiles.map(tile));
   if(!tiles.length&&!note)$("similar").append(el("p","Nothing similar yet.","mute"));
 }
-$("bEye").onclick=()=>{const f=films[current];if(!f)return;f.watch=!f.watch;put(f);say(f.watch?"Added to To watch":"Removed from To watch");filmPage()};
-function paintQueuePick(f){
-  const mine=films[current], on=!!mine?.seed;
-  $("queuePick").replaceChildren(new Option("Find queue…",""),new Option("Add similar films","similar"),
-    ...(mine?.status==="no"?[]:[new Option(on?"Remove from manual picks":"Use as manual pick","seed")]));
-  $("queueBtn").classList.toggle("on",on);
-}
-$("queuePick").onchange=()=>{
-  const what=$("queuePick").value, f=films[current]||extra.get(current);
-  $("queuePick").value="";$("queuePick").blur();if(!f)return;
-  if(what==="similar")addSimilar(f);
-  if(what!=="seed")return;
-  const rec=films[current]||adopt(f);current=idOf(rec);
-  setMark(rec,"seed");paintFilter();filmPage();say(rec.title+(rec.seed?": added to manual picks":": removed from manual picks"));
-};
-const ROOTS=["selectionsView","swipeView","recsView","seenView","watchView","exploreView","moreView"];
+const ROOTS=["selectionsView","swipeView","seenView","watchView","exploreView","moreView","howView"];
 /* remember where we are before going to a film or a person */
 function leave(){
   if(!$("filmView").hidden)stack.push({id:current,quick:quickView,y:scrollY});
@@ -1239,10 +1330,10 @@ function goBack(){
   else{
     current=null;person=null;
     show(fromView);scrollTo(0,backTo);
-    if(sheetReturn){sheetReturn=false;renderFound();paintSuggest();$("addSheet").hidden=$("shade").hidden=false}
+    if(sheetReturn){sheetReturn=false;renderFound();$("addSheet").hidden=$("shade").hidden=false}
   }
 }
-$("bBack").onclick=$("bBack2").onclick=()=>{if(pushed)window.history.back();else goBack()};
+$("bBack").onclick=$("bBack2").onclick=$("bBackBottom").onclick=()=>{if(pushed)window.history.back();else goBack()};
 addEventListener("popstate",()=>{if(pushed)pushed--;if(!$("filmView").hidden||!$("personView").hidden)goBack()});
 
 /* ---------- new recommendations: recent films by my favourite directors and actors ---------- */
@@ -1327,7 +1418,7 @@ async function recentFromClaude(){
   const year=new Date().getFullYear();
   const c=choices(), names=o=>Object.values(o).map(p=>p.name), since=years()?year-years():0;
   const tally=tallyPeople(accepted(),f=>({d:namesOf(f).map(p=>[0,p.name]),c:[]}));
-  const got=await sample.json(`From the films I kept, work out my favourite directors and actors (people with several of them, especially ones marked great or interesting). Then list up to 40 of their feature films${since?` released from ${since} on`:""}. Only films you are sure exist.
+  const got=await sample.json(`From the films I saved, work out my favourite directors and actors (people with several of them, especially ones marked great or interesting). Then list up to 40 of their feature films${since?` released from ${since} on`:""}. Only films you are sure exist.
 Also follow: ${JSON.stringify(names(c.added))}. Never use: ${JSON.stringify(names(c.muted))}.
 My films: ${JSON.stringify(accepted().slice(-150).map(f=>f.title+" ("+f.year+")"+(f.great?" [great]":"")+(f.interesting?" [interesting]":"")))}
 Do not include: ${JSON.stringify(Object.values(films).map(f=>f.title).slice(-600))}
@@ -1340,7 +1431,7 @@ Reply with only JSON: {"directors":["name"],"actors":["name"],"films":[{"title":
 async function makeRecs(){
   if(making||!ready)return;
   if(!sample&&!useTmdb()){say(hosted()?"Recommendations can't be made here.":"Add a TMDB key in Settings first.");return}
-  if(!accepted().length){say("Keep some films first.");return}
+  if(!accepted().length){say("Save some films first.");return}
   making=true;outcome="";progress="Looking at your films…";paintBusy();
   await nextFrame(); // show that the tap registered before any work starts
   const before=storedRecs(), seen=new Set(before?.list.map(idOf)), used=settings();
@@ -1410,7 +1501,7 @@ function personToggle(p){
 }
 function paintWho(keep=0){
   const {role,list,auto}=editing_, q=norm($("whoQ").value), found=list.filter(p=>!q||norm(p.name).includes(q));
-  $("whoNote").textContent=!list.length?(role==="actor"?useTmdb()?"Keep some films first.":"Actors appear here after Generate.":"Keep some films first.")
+  $("whoNote").textContent=!list.length?(role==="actor"?useTmdb()?"Save some films first.":"Actors appear here after Generate.":"Save some films first.")
     :!found.length?"No name matches.":"";
   // followed first; the order holds while you tap, so rows don't jump away
   const on=new Set(followed(auto).map(whoKey));
@@ -1421,27 +1512,27 @@ function paintWho(keep=0){
 $("whoQ").oninput=()=>whoSoon();
 $("whoDone").onclick=()=>{$("who").hidden=true;editing_=null;outcome="";const y=scrollY;paintRecs();scrollTo(0,y)};
 function paintRecs(){
-  if($("recsView").hidden)return;
+  if($("swipeView").hidden||findTab!=="people")return;
   const r=storedRecs();
   $("bRecs").disabled=making;$("bRecs").classList.toggle("busy",making);
   if(making)$("bRecs").textContent="Generating…";else if(!outcome)$("bRecs").textContent=GENERATE;
-  $("recYears").value=years();
+  setSort("recYears",String(years()));
   const c=choices();
   const list=r?r.list.filter(f=>!findFilm(f)&&!(f.by.length&&f.by.every(p=>c.muted[whoKey(p)]))):[];
   const stale=r&&r.used!==settings();
   $("recsNote").textContent=making?progress:!r?"Finds films by the directors and actors you keep coming back to."
     :stale?"Tap Generate to apply your changes."
-    :!followed(r.people,c).length?"No favourites yet: keep at least two films by the same person, or mark a film great."
+    :!followed(r.people,c).length?"No favourites yet: save at least two films by the same person, or mark a film great."
     :list.length?list.length+(list.length===1?" film":" films")+", checked "+new Date(r.at).toLocaleString([],{dateStyle:"short",timeStyle:"short"}):"Nothing left to check. Generate again later.";
   paintPeople(r);
   $("recs").replaceChildren(...list.map(f=>{
     const t=tile({f,fresh:true,quick:true});
     t.querySelector(".open span:last-child").textContent=[f.title,f.year,f.why].filter(Boolean).join(" · ");
-    const add=el("button",null,"quickAdd");add.append(icon("plus"));add.setAttribute("aria-label","Keep "+f.title);
+    const add=el("button",null,"quickAdd");add.append(icon("plus"));add.setAttribute("aria-label","Save "+f.title);
     add.onclick=async()=>{
       add.disabled=true;let full=f;
       if(useTmdb()){try{full=card(await details(f.tmdb))}catch{say("Could not load that film. Try again.");add.disabled=false;return}}
-      if(!findFilm(full))say("Kept "+adopt({...full,title:f.title,year:f.year}).title);
+      if(!findFilm(full))say("Saved "+adopt({...full,title:f.title,year:f.year}).title);
       const y=scrollY;paintRecs();scrollTo(0,y);
     };
     t.append(add);return t;
@@ -1449,36 +1540,32 @@ function paintRecs(){
   const more=r?passRest(list,"recs",()=>{const y=scrollY;paintRecs();scrollTo(0,y)}):null;
   $("recsMore").replaceChildren(...(more?[more]:[]));
 }
-function recsPage(){paintRecs()}
 /* on a film opened from the recommendations: who brought it there */
 function paintWhy(){
-  const r=fromView==="recsView"&&storedRecs(), f=films[current]||extra.get(current);
+  const r=fromView==="swipeView"&&findTab==="people"&&storedRecs(), f=films[current]||extra.get(current);
   const hit=r&&f&&r.list.find(x=>idOf(x)===current||(x.tmdb&&x.tmdb===f.tmdb));
   $("whyBanner").hidden=!hit;if(!hit)return;
   let by=hit.by;
   if(!by.length)by=String(hit.why||"").split(", ").filter(Boolean).map(name=>({name,role:r.people.find(p=>p.name===name)?.role})); // lists made earlier
   const known=p=>[...r.people,...Object.values(choices().added)].find(x=>x.name===p.name&&(!p.role||x.role===p.role));
-  const who=by.map(p=>{const n=known(p)?.films;return(p.role?p.role+" ":"")+p.name+(n?" ("+n+(n===1?" film":" films")+" you kept)":"")});
+  const who=by.map(p=>{const n=known(p)?.films;return(p.role?p.role+" ":"")+p.name+(n?" ("+n+(n===1?" film":" films")+" you saved)":"")});
   $("whyBanner").textContent=who.length?"Recommended for "+who.join(" and "):"Recommended from the people you follow";
 }
 $("bRecs").onclick=makeRecs;
 $("recYears").onchange=()=>{local.set("recYears",+$("recYears").value);outcome="";paintRecs()};
 
 /* ---------- list ---------- */
-const FILTERS={"great":f=>f.status!=="no"&&f.great,"interesting":f=>f.status!=="no"&&f.interesting,"to watch":f=>f.status==="yes"&&f.watch,"manual picks":f=>f.status!=="no"&&f.seed,"pass":f=>f.status==="dunno","never":f=>f.status==="no"};
+const FILTERS={"great":f=>f.status!=="no"&&f.great,"interesting":f=>f.status!=="no"&&f.interesting,"to watch":f=>f.status==="yes"&&f.watch,"pass":f=>f.status==="dunno","never":f=>f.status==="no"};
 function list(fresh){
-  options($("fState"),"All kept",Object.keys(FILTERS));
+  options($("fState"),"All saved",Object.keys(FILTERS));
   options($("fTag"),"Any tag",[...new Set(Object.values(films).flatMap(baseTags))].sort());
   const q=$("q").value.toLowerCase(),match=FILTERS[$("fState").value]||(f=>f.status==="yes"),t=$("fTag").value;
-  openRow?.();openRow=null;
   const rows=Object.values(films).filter(f=>match(f)&&(!t||baseTags(f).includes(t))&&(!q||[f.title,f.director,f.year,...baseTags(f)].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>a.title.localeCompare(b.title));
   $("total").textContent=rows.length+" films";
   (listPages||=pager($("list"),cachedRow))(rows,fresh===true?0:$("list").childElementCount);
   if(!rows.length)$("list").append(el("p","No films match.","mute"));
 }
-/* a long swipe on a row: left changes the verdict, right sets the marks */
-const MARKS=[["great","star","Great"],["interesting","bang","Interesting"],["watch","eye","To watch"],["seed","funnel","Manual pick"]];
 /* a title typed by hand that never matched a film: nothing to remember, so Pass or Never deletes it */
 const textOnly=f=>(!f.year&&!f.undated)||(!f.tmdb&&!f.director&&!f.hook&&!f.genres.length&&!f.themes.length);
 const verdictText=(f,status)=>f.title+": "+(films[idOf(f)]?STATE[status].toLowerCase():"deleted");
@@ -1487,84 +1574,24 @@ function setState(f,status){
   if(status!=="yes"&&textOnly(f))drop(f);else put(f);
 }
 function setMark(f,key){f[key]=!f[key];if(key==="watch"&&f.watch)f.status="yes";put(f)} // to watch is always a kept film
-let openRow=null;
-function swipeable(card,left,right){
-  const wrap=el("div",null,"swipeRow"),width={"-1":left.childElementCount*80,1:right?right.childElementCount*64:0},panel={"-1":left,1:right};
-  let start=null,x=0,side=0,dragging=false,swiped=false,timer;
-  const move=v=>{x=v;card.style.transform=v?`translateX(${v}px)`:""};
-  const show=dir=>{left.classList.toggle("shown",dir<0);right?.classList.toggle("shown",dir>0)};
-  const settle=to=>{ // -1 verdicts, 1 marks, 0 closed
-    side=to;card.classList.remove("drag");move(to*width[to]||0);clearTimeout(timer);
-    if(to){show(to);if(openRow&&openRow!==close)openRow();openRow=close}
-    else{if(openRow===close)openRow=null;timer=setTimeout(()=>{if(!side)show(0)},200)}
-  };
-  const close=()=>settle(0);
-  card.onpointerdown=e=>{if(!e.isPrimary||e.button)return;start={x:e.clientX,y:e.clientY,base:side?side*width[side]:0};dragging=swiped=false;if(openRow&&openRow!==close)openRow()};
-  card.onpointermove=e=>{
-    if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;
-    if(!dragging){
-      if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(dy)*1.5)return;
-      dragging=swiped=true;card.setPointerCapture(e.pointerId);card.classList.add("drag");clearTimeout(timer);
-    }
-    move(Math.max(-card.offsetWidth,Math.min(right?card.offsetWidth:0,start.base+dx)));show(Math.sign(x));
-  };
-  card.onpointerup=()=>{
-    if(dragging){
-      const dir=Math.sign(x);
-      if(side)settle(dir===side&&Math.abs(x)>width[side]*.6?side:0); // open: a swipe back closes
-      else settle(dir&&panel[dir]&&Math.abs(x)>Math.max(120,card.offsetWidth*.4)?dir:0);
-    }
-    start=null;dragging=false;
-  };
-  card.onpointercancel=()=>{if(dragging)settle(side);start=null;dragging=false};
-  wrap.append(left,...(right?[right]:[]),card);
-  // true when this click only ends a swipe or closes the actions
-  wrap.used=()=>{if(swiped){swiped=false;return true}if(side){close();return true}return false};
-  return wrap;
-}
-function verdicts(f){
-  const box=el("div",null,"quick verdicts");
-  for(const [status,label,cls] of [["yes","Keep","qYes"],["dunno","Pass","qDunno"],["no","Never","qNo"]]){
-    if(status===f.status)continue;
-    const b=el("button",label,cls);
-    b.onclick=()=>{openRow=null;setState(f,status);list();say(verdictText(f,status))};
-    box.append(b);
-  }
-  return box;
-}
-function signals(f,changed){
-  if(f.status==="no")return null;
-  const box=el("div",null,"quick signals");
-  for(const [key,name,label] of MARKS){
-    const b=el("button",null,key+(f[key]?" on":""));b.append(icon(name),label);b.setAttribute("aria-pressed",f[key]);
-    b.onclick=()=>{
-      const was=f.status;setMark(f,key);
-      if(f.status!==was){openRow=null;list();say(f.title+": kept, to watch");return} // it moved lists
-      b.classList.toggle("on",f[key]);b.setAttribute("aria-pressed",f[key]);changed();
-    };
-    box.append(b);
-  }
-  return box;
-}
 const rowCache=new WeakMap();
-const rowSig=f=>[f.title,f.year,f.director,f.poster,f.status,f.watch,f.great,f.interesting,f.seed].join("|");
+const rowSig=f=>[f.title,f.year,f.director,f.poster,f.status,f.watch,f.great,f.interesting].join("|");
 function cachedRow(f){
   let c=rowCache.get(f);
   if(!c||c.sig!==rowSig(f)){c={sig:rowSig(f),node:row(f)};rowCache.set(f,c)}
+  c.node.classList.toggle("picked",selecting()&&csel.films.has(idOf(f)));
   return c.node;
 }
 const soon=(fn,ms=150)=>{let t;return()=>{clearTimeout(t);t=setTimeout(fn,ms)}};
 const exploreSoon=soon(()=>explore(true),350), watchSoon=soon(()=>watchList(true),350), whoSoon=soon(()=>paintWho(),200); // wait for a pause between letters
 function row(f){
-  const d=el("div",null,"card film"),head=el("div",null,"head"),text=el("div"),thumb=el("div",null,"thumbWrap");
+  const wrap=el("div",null,"rowWrap"),d=el("div",null,"film"),head=el("div",null,"head"),text=el("div",null,"rowText"),thumb=el("div",null,"thumbWrap");
   let img=poster(f,"thumb");if(img.tagName==="IMG")img.loading="lazy";
-  const paint=()=>{
-    thumb.replaceChildren(img,...(f.watch?[watchBadge()]:[]));
-    const name=el("strong",f.title);name.append(markIcons(f,"flags"));
-  text.replaceChildren(name,el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"));
-  };
-  paint();head.append(thumb,text);d.append(head);
-  const wrap=swipeable(d,verdicts(f),signals(f,paint));d.onclick=()=>{if(!wrap.used())openFilm(idOf(f))};
+  thumb.append(img);
+  text.append(el("strong",f.title),el("div",[f.year||"",f.director].filter(Boolean).join(" · "),"mute"));
+  const marks=markIcons(f,"rowMarks",true);
+  head.append(thumb,text,...(marks.childElementCount?[marks]:[]));d.append(head);wrap.append(d);wrap.dataset.id=idOf(f);
+  d.onclick=()=>selecting()?tap(d,()=>openFilm(idOf(f)),()=>pick(f)):openFilm(idOf(f));
   wrap.load=()=>findPoster(f,()=>{const n=poster(f,"thumb");img.replaceWith(n);img=n});
   if(watcher)watcher.observe(wrap);
   return wrap;
@@ -1573,110 +1600,157 @@ $("q").oninput=soon(()=>list(true),350);$("fState").onchange=$("fTag").onchange=
 
 /* ---------- navigation ---------- */
 function paintFilter(){
-  const n=seedFilms().length,left=claudeList().length,m=mode(),b=$("bFilter");
-  b.classList.toggle("on",m!=="auto");b.replaceChildren(icon("funnel"),...(m==="manual"?[String(n)]:m==="claude"?["AI "+left]:[]));
-  b.setAttribute("aria-label","Find queue: "+(m==="claude"?"AI suggest":m==="manual"?"manual":"automatic"));
-  const picks=n+(n===1?" manual pick":" manual picks");
-  $("filterInfo").textContent=m==="claude"?"AI suggest: "+left+" left to check.":m==="manual"?"Manual: the queue fills from your "+picks+".":"Automatic: the queue fills from all your kept films."+(n?" You have "+picks+".":" For manual, first mark films as Manual pick (swipe right in List).");
-  $("fSkip").className=m==="auto"?"on":"";$("fUse").className=m==="manual"?"on":"";$("fClaude").className=m==="claude"?"on":"";
-  $("fUse").textContent=n?"Manual ("+n+")":"Manual";$("fUse").disabled=!n;$("fClear").hidden=!n;
-  $("fClaude").hidden=!left;$("fClaude").textContent="AI suggest ("+left+")";
+  const left=claudeList().length;
   for(const id of ["xClaude","bGoClaude"]){$(id).hidden=!left;$(id).textContent="Go through AI suggest ("+left+")"}
+  paintSel();
 }
 function useMode(m){
-  local.set("findMode",m);$("filterPop").hidden=true;paintFilter();syncFilter();redraw();
-  if(!$("swipeView").hidden)return;say("Find queue: "+(m==="claude"?"AI suggest":m==="manual"?"manual":"automatic"));
+  local.set("findMode",m);paintFilter();syncFilter();redraw();
+  if(!$("swipeView").hidden)return;say("Find queue: "+(m==="claude"?"AI suggest":"automatic"));
 }
-$("bFilter").onclick=()=>{paintFilter();$("filterPop").hidden=!$("filterPop").hidden};
-$("fUse").onclick=()=>useMode("manual");
-$("fSkip").onclick=()=>useMode("auto");
-$("fClaude").onclick=()=>useMode("claude");
-$("xClaude").onclick=$("bGoClaude").onclick=()=>{local.set("findMode","claude");show("swipeView")};
-$("fClear").onclick=()=>{seedFilms().forEach(f=>{f.seed=false;put(f)});useMode("auto");say("Manual picks cleared.");if(!$("exploreView").hidden)explore()};
-addEventListener("pointerdown",e=>{if(!e.target.closest("#filterPop,#bFilter"))$("filterPop").hidden=true});
+$("xClaude").onclick=$("bGoClaude").onclick=()=>{local.set("findMode","claude");csel.filter=false;saveSel();setTab("swipe");show("swipeView")};
+addEventListener("pointerdown",e=>{if(!e.target.closest("#selPop,#selPanel,#bSel"))closeSel()});
 /* the header leaves while scrolling down and comes back on the first scroll up */
 const bar=document.querySelector("header");let lastY=0;
 addEventListener("scroll",()=>{
   const y=Math.max(0,Math.min(scrollY,document.documentElement.scrollHeight-innerHeight)); // ignore the bounce at both ends
   if(y<60)bar.classList.remove("away");
   else if(Math.abs(y-lastY)<6)return;
-  else{bar.classList.toggle("away",y>lastY);if(y>lastY)$("filterPop").hidden=true}
+  else{bar.classList.toggle("away",y>lastY);if(y>lastY)closeSel()}
   lastY=y;
 },{passive:true});
+let menuTimer;
 function menu(open){
-  if(open)$("wanted").textContent="("+wanted().length+")";
-  $("menu").hidden=$("shade").hidden=!open;if(open)$("addSheet").hidden=true;
+  const nav=$("menu");clearTimeout(menuTimer);
+  if(open){nav.hidden=$("shade").hidden=false;nav.classList.remove("out");$("shade").classList.remove("out");$("addSheet").hidden=true;return}
+  if(nav.hidden){$("shade").hidden=true;return}
+  nav.classList.add("out");$("shade").classList.add("out");
+  menuTimer=setTimeout(()=>{nav.hidden=true;nav.classList.remove("out");$("shade").classList.remove("out");if($("addSheet").hidden)$("shade").hidden=true},200);
 }
-const TITLES={swipeView:"Find",recsView:"New recommendations",seenView:"List",watchView:"To watch",exploreView:"Explore",selectionsView:"My selections",moreView:"Settings"};
+const TITLES={swipeView:"Find",seenView:"Saved",watchView:"Watch List",exploreView:"Rediscover",selectionsView:"All selections",moreView:"Settings",howView:"How to use"};
+/* Find has two modes: swipe through films, or films by the people you follow */
+function paintFindTab(){
+  const people=findTab==="people";
+  $("swipePane").hidden=people;$("peoplePane").hidden=!people;
+  for(const [id,on] of [["tabSwipe",!people],["tabPeople",people]]){$(id).classList.toggle("on",on);$(id).setAttribute("aria-pressed",on)}
+  if($("swipeView").hidden)return;
+  if(people)paintRecs();else{syncFilter();redraw()}
+}
+$("tabSwipe").onclick=()=>{setTab("swipe");paintFindTab()};$("tabPeople").onclick=()=>{setTab("people");paintFindTab()};
 function show(view){
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
-  $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";clearTimeout(tapTimer);tapped=null;paintPicking();if(view==="moreView")paintPosterInfo();$("bFilter").hidden=view!=="swipeView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
-  if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="recsView")recsPage();if(view==="selectionsView")selectionsPage();if(view==="watchView"){watchList();enrich()}
+  $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=!["swipeView","seenView"].includes(view);clearTimeout(tapTimer);tapped=null;paintPicking();if(view==="moreView")paintPosterInfo();closeSel();paintFilter();menu(false);say("");
+  if(view==="swipeView")paintFindTab();if(view==="seenView")list();if(view==="selectionsView")selectionsPage();if(view==="watchView"){watchList();enrich()}
   if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();if(view==="personView")personPage();
   scrollTo(0,0);bar.classList.remove("away");lastY=0;
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{stack.length=0;current=null;person=null;sheetReturn=false;selOpen=null;show(b.dataset.v)});
 $("bMenu").onclick=()=>menu(true);
-document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{resetAdd();paintSuggest();$("addSheet").hidden=$("shade").hidden=false;$("aTitle").focus()});
-$("shade").onclick=$("bCancel").onclick=()=>{menu(false);$("addSheet").hidden=true;if(!$("swipeView").hidden){syncFilter();redraw()}};
-$("bSuggest").onclick=()=>{local.set("findMode","manual");$("addSheet").hidden=true;show("swipeView")};
+document.querySelectorAll(".addOpen").forEach(b=>b.onclick=()=>{resetAdd();$("addSheet").hidden=$("shade").hidden=false;$("aTitle").focus()});
+$("shade").onclick=$("bCancel").onclick=()=>{if(!$("tagSheet").hidden)closeTags();menu(false);$("addSheet").hidden=true;if(!$("swipeView").hidden){syncFilter();redraw()}};
 
-/* ---------- selections: pick films on Explore, keep them, share them ---------- */
-let picking=null, selOpen=null, ready_=null; // picking: {films: Map(id → snapshot), id: selection being changed}
+/* ---------- selections ----------
+   One current selection, shared by Find, Saved, Watch List and Rediscover. Films join it by double tap while
+   "Double tap to select" is on. It can filter the Find queue, and be saved under a name into All selections. */
+let selOpen=null, ready_=null;
 const selections=()=>local.get("selections",[]);
 const snapshot=f=>({title:f.title,year:f.year,director:f.director||"",tmdb:f.tmdb||0,poster:f.poster||""});
 const count=n=>n+(n===1?" film":" films");
-function startPicking(sel){
-  picking={id:sel?.id||null,films:new Map((sel?.films||[]).map(f=>[idOf(card(f)),f]))};
-  $("pickName").value=sel?.name||"";
-  $("pickName").placeholder="Selection "+new Date().toLocaleDateString([],{day:"numeric",month:"short"});
-  if($("exploreView").hidden){stack.length=0;show("exploreView")}else paintPicking();
-  say("Double tap a film to select it");
-}
-/* selecting happens on Explore and on the pages opened from it */
-const selecting=()=>!!picking&&(!$("exploreView").hidden||fromView==="exploreView"&&(!$("filmView").hidden||!$("personView").hidden));
+const csel={id:null,name:"",films:new Map(),filter:false,on:false}; // id: the saved selection it came from
+{const v=local.get("selState",null);if(v){csel.id=v.id||null;csel.name=v.name||"";csel.filter=!!v.filter;(v.films||[]).forEach(x=>csel.films.set(idOf(card(x)),x))}}
+const saveSel=()=>local.set("selState",{id:csel.id,name:csel.name,filter:csel.filter,films:[...csel.films.values()]});
+const filterOn=()=>csel.filter&&csel.films.size>0;
+const SELVIEWS=["swipeView","seenView","watchView","exploreView"];
+const onSelPage=()=>SELVIEWS.some(v=>!$(v).hidden);
+/* selecting happens on those four pages and on the film and person pages opened from them */
+const selecting=()=>csel.on&&(onSelPage()||(SELVIEWS.includes(fromView)&&(!$("filmView").hidden||!$("personView").hidden)));
 /* while selecting, a tap waits a moment to see whether a second one follows */
 let tapped=null, tapTimer=0;
 function tap(key,once,twice){
   clearTimeout(tapTimer);
   if(tapped===key){tapped=null;twice();return}
-  tapped=key;tapTimer=setTimeout(()=>{tapped=null;once?.()},320);
+  tapped=key;tapTimer=setTimeout(()=>{tapped=null;once?.()},352);
 }
 function paintPicking(){
   const on=selecting();
-  $("pickBar").hidden=!on;$("bSelect").hidden=!!picking||$("exploreView").hidden;
-  document.body.classList.toggle("picking",on);
-  if(picking){$("pickSave").textContent="Save "+picking.films.size;$("pickSave").disabled=!picking.films.size}
-  document.querySelectorAll(".tile[data-id]").forEach(t=>t.classList.toggle("picked",on&&picking.films.has(t.dataset.id)));
-  document.querySelector("#detail .hero")?.classList.toggle("picked",on&&picking.films.has(current));
+  document.querySelectorAll(".tile[data-id],.rowWrap[data-id]").forEach(t=>t.classList.toggle("picked",on&&csel.films.has(t.dataset.id)));
+  document.querySelector("#detail .hero")?.classList.toggle("picked",on&&csel.films.has(current));
+  sw.classList.toggle("picked",on&&!!queue[0]&&csel.films.has(idOf(queue[0])));
+  paintSel();
 }
 function pick(f){
-  const id=idOf(f);if(!picking.films.delete(id))picking.films.set(id,snapshot(f));
-  paintPicking();
+  const id=idOf(f), was=csel.films.delete(id);
+  if(!was)csel.films.set(id,snapshot(f));
+  saveSel();paintPicking();say((was?"Removed: ":"Selected: ")+f.title+" ("+csel.films.size+")");
 }
-$("bSelect").onclick=()=>startPicking();
-/* on a film page: put the film into a selection that already exists */
-function paintSelAdd(f){
-  const all=selections();$("selAdd").hidden=!!picking||!all.length;
-  $("selPick").replaceChildren(new Option("Add to selection…",""),...all.map(s=>{
-    const has=s.films.some(x=>idOf(card(x))===idOf(f)), o=new Option((has?"✓ ":"")+s.name,s.id);o.disabled=has;return o;
-  }));
+/* Find is on screen with the filter changing: refill its queue */
+const syncFindFilter=()=>{if(ready&&!$("swipeView").hidden&&findTab==="swipe"){syncFilter();redraw()}};
+let naming=false;
+function closeSel(){$("selPop").hidden=$("selPanel").hidden=true;naming=false}
+function paintSel(){
+  const n=csel.films.size, here=onSelPage(), b=$("bSel"), fb=$("bSelFilter");
+  b.hidden=!here;b.classList.toggle("active",csel.on);
+  $("bSelN").textContent=n;$("bSelN").hidden=!n;
+  b.setAttribute("aria-label","Selection"+(n?", "+count(n):""));
+  fb.hidden=!here||!filterOn();fb.classList.toggle("on",!$("swipeView").hidden); // lit up on Find, where it acts
+  if(!$("selPanel").hidden&&!naming)paintPanel();
 }
-$("selPick").onchange=()=>{
-  const all=selections(), sel=all.find(s=>s.id===$("selPick").value), f=films[current]||extra.get(current);
-  $("selPick").blur();if(!sel||!f)return;
-  sel.films.push(snapshot(f));local.set("selections",all);paintSelAdd(f);say("Added to "+sel.name);
+function paintPanel(){
+  const box=$("selPanel"), n=csel.films.size;
+  const head=el("div",null,"selHead"), close=el("button");close.append(lucide("x"));close.setAttribute("aria-label","Close");close.onclick=closeSel;
+  head.append(el("strong",n?count(n)+(csel.id&&csel.name?" · "+csel.name:""):"Nothing selected yet"),close);
+  if(naming){
+    const form=el("form",null,"row nowrap"), input=el("input"), ok=el("button","Save","on"), no=el("button","Cancel");
+    input.placeholder="Selection "+new Date().toLocaleDateString([],{day:"numeric",month:"short"});input.value=csel.name;
+    input.setAttribute("aria-label","Name of this selection");input.setAttribute("enterkeyhint","done");input.setAttribute("autocomplete","off");
+    ok.type="submit";no.type="button";no.onclick=()=>{naming=false;paintPanel()};
+    form.onsubmit=e=>{e.preventDefault();saveCurrent(input.value.trim()||input.placeholder)};
+    form.append(input,ok,no);box.replaceChildren(head,form);input.focus();return;
+  }
+  const actions=el("div",null,"selActions"), save=el("button","Save","on"), clear=el("button","Clear");
+  save.disabled=clear.disabled=!n;
+  save.onclick=()=>{naming=true;paintPanel()};
+  clear.onclick=()=>{csel.films.clear();csel.id=null;csel.name="";csel.filter=false;saveSel();paintPicking();syncFindFilter()};
+  actions.append(save,clear);
+  const sw_=(label,on,fn)=>{const b=el("button",null,"selToggle");b.append(el("span",label),el("b",on?"On":"Off"));b.setAttribute("aria-pressed",on);b.onclick=fn;return b};
+  const filter=sw_("Filter Find by this selection",csel.filter,()=>{csel.filter=!csel.filter;saveSel();paintSel();syncFindFilter()});
+  filter.disabled=!n&&!csel.filter;
+  const select=sw_("Double tap to select",csel.on,()=>{csel.on=!csel.on;paintPicking()});
+  const list=el("div",null,"selList");
+  for(const [id,x] of csel.films){
+    const row=el("div",null,"selRow"), rm=el("button");
+    row.append(el("span",x.title+(x.year?" ("+x.year+")":"")));rm.append(lucide("x"));rm.setAttribute("aria-label","Remove "+x.title);
+    rm.onclick=()=>{csel.films.delete(id);saveSel();paintPicking()};row.append(rm);list.append(row);
+  }
+  const all=el("button","All selections");all.onclick=()=>{closeSel();openSelections()};
+  box.replaceChildren(head,actions,filter,select,...(n?[list]:[]),all);
+}
+function saveCurrent(name){
+  const all=selections(), films_=[...csel.films.values()], old=csel.id&&all.find(s=>s.id===csel.id);
+  if(old)Object.assign(old,{name,films:films_});else all.unshift({id:"s"+Date.now(),name,at:Date.now(),films:films_});
+  local.set("selections",all);
+  Object.assign(csel,{id:null,name:"",filter:false,on:false});csel.films.clear();saveSel();closeSel();
+  paintPicking();syncFindFilter();say("Saved to All selections.");
+  if(!$("selectionsView").hidden)selectionsPage();
+}
+function newSelection(){
+  Object.assign(csel,{id:null,name:"",filter:false,on:true});csel.films.clear();saveSel();
+  paintPicking();syncFindFilter();say("Double tap films to select them.");
+}
+function loadSelection(s){
+  Object.assign(csel,{id:s.id,name:s.name,filter:false,on:true});csel.films=new Map(s.films.map(x=>[idOf(card(x)),x]));saveSel();
+  paintSel();say("\u201c"+s.name+"\u201d is now your current selection. Use the selection button to change it.");
+}
+function openSelections(){stack.length=0;current=null;person=null;sheetReturn=false;selOpen=null;show("selectionsView")}
+$("bSel").onclick=()=>{
+  const open=!$("selPop").hidden||!$("selPanel").hidden;
+  closeSel();if(open)return;
+  if(csel.films.size||csel.on){paintPanel();$("selPanel").hidden=false}else $("selPop").hidden=false;
 };
-$("pickCancel").onclick=()=>{const back=picking.id;picking=null;paintPicking();if(back){selOpen=back;show("selectionsView")}};
-$("pickSave").onclick=()=>{
-  const all=selections(), name=$("pickName").value.trim()||$("pickName").placeholder;
-  const sel=all.find(s=>s.id===picking.id), films_=[...picking.films.values()];
-  if(sel)Object.assign(sel,{name,films:films_});
-  else all.unshift({id:"s"+Date.now(),name,at:Date.now(),films:films_});
-  local.set("selections",all);selOpen=sel?.id||all[0].id;picking=null;stack.length=0;current=null;person=null;
-  show("selectionsView");say("Saved to My selections.");
-};
+$("selNew").onclick=()=>{closeSel();newSelection()};
+$("selAll").onclick=()=>{closeSel();openSelections()};
+$("bSelFilter").onclick=()=>{csel.filter=false;saveSel();paintSel();syncFindFilter();say("Find is no longer filtered by the selection.")};
 function selectionsPage(){
   const all=selections(), sel=all.find(s=>s.id===selOpen);
   $("selList").hidden=!!sel;$("selOne").hidden=!sel;ready_=null;
@@ -1688,7 +1762,7 @@ function selectionsPage(){
       thumbs.append(...s.films.slice(0,5).map(f=>poster(card(f))));b.append(text,thumbs);
       b.onclick=()=>{selOpen=s.id;selectionsPage();scrollTo(0,0)};return b;
     }));
-    if(!all.length)$("selList").append(el("p","No selections yet. Open Explore and tap Select.","mute"));
+    if(!all.length)$("selList").append(el("p","No selections yet. Tap the selection button at the top right, then + New.","mute"));
     return;
   }
   $("selName").value=sel.name;
@@ -1701,7 +1775,7 @@ function selectionsPage(){
 }
 const openSelection=()=>selections().find(s=>s.id===selOpen);
 $("selBack").onclick=()=>{selOpen=null;selectionsPage()};
-$("selEdit").onclick=()=>startPicking(openSelection());
+$("selEdit").onclick=()=>loadSelection(openSelection());
 $("selName").onchange=()=>{
   const all=selections(), sel=all.find(s=>s.id===selOpen);
   sel.name=$("selName").value.trim()||sel.name;$("selName").value=sel.name;local.set("selections",all);
@@ -1865,7 +1939,7 @@ const last={list:[],typed:""};
 function renderFound(){
   if(!last.list.length)return;
   const more=passRest(last.list,"search:"+last.typed,()=>{const y=$("addSheet").scrollTop;renderFound();$("addSheet").scrollTop=y});
-  $("found").replaceChildren(el("p","Tap a film to look at it, or the funnel to keep it as a manual pick:","mute"),...last.list.map(f=>result(f,last.typed)),...(more?[more]:[]));
+  $("found").replaceChildren(el("p","Tap a film to look at it, or the list button to add it to your selection:","mute"),...last.list.map(f=>result(f,last.typed)),...(more?[more]:[]));
 }
 function resetAdd(){last.list=[];searching++;clearTimeout(typing);$("aTitle").value=$("aYear").value="";$("found").replaceChildren();$("bAdd").disabled=false}
 const note=text=>$("found").replaceChildren(el("p",text,"mute"));
@@ -1880,20 +1954,11 @@ async function matches(title,year){
 Reply with only a JSON array of up to 5, best match first, only films you are sure exist, [] if none. Each item: {"title":"","year":0,"director":"","genres":[],"themes":[],"hook":"one spoiler-free sentence","runtime":0}.`);
   return(Array.isArray(got)?got:[]).filter(x=>x?.title&&+x.year).slice(0,5);
 }
-function addFilm(f,typed,seed){
-  const c=clean({...f,v:VERSION,status:"yes"}),old=findFilm(c);
-  const rec=old?{...old,status:"yes"}:c;
-  replaceTextOnly(rec,typed);
-  if(seed)rec.seed=true;
-  put(rec);paintFilter();
-  queue=queue.filter(x=>!known(x));redraw();if(!$("seenView").hidden)list();
-  say("Added "+rec.title+" ("+rec.year+")"+(seed?", as a manual pick":""));
-}
 function result(f,typed){
   const box=el("div",null,"pick"),main=el("button",null,"main"),text=el("span"),side=el("button",null,"toFilter"),have=findFilm(clean({...f,v:VERSION}));
   text.append(el("strong",f.title),el("span",[f.year||"Year unknown",f.director,have&&"in your films: "+STATE[have.status]].filter(Boolean).join(" · "),"mute"));
   main.append(poster(clean({...f,v:VERSION})),text);
-  side.append(icon("funnel"));side.setAttribute("aria-label","Keep as a manual pick: "+f.title);
+  side.append(lucide("square-check"));side.setAttribute("aria-label","Add to selection: "+f.title);
   const load=async()=>{
     const run=searching;main.disabled=side.disabled=true;
     let full=f;
@@ -1908,13 +1973,8 @@ function result(f,typed){
     if(!owned)extra.set(id,c);
     openFilm(id,true);
   };
-  side.onclick=async()=>{const full=await load();if(!full)return;addFilm(full,typed,true);resetAdd();paintSuggest();$("aTitle").focus()};
+  side.onclick=async()=>{const full=await load();if(!full)return;const c=card(full);csel.films.set(idOf(c),snapshot(c));saveSel();paintSel();say("Added to selection: "+c.title+" ("+csel.films.size+")");resetAdd();$("aTitle").focus()};
   box.append(main,side);return box;
-}
-/* shortcut from the add sheet to suggestions from the filter */
-function paintSuggest(){
-  const n=seedFilms().length,b=$("bSuggest");
-  b.hidden=!n;b.replaceChildren(icon("funnel"),"Start manual find queue ("+n+")");
 }
 async function lookUp(live){
   const title=$("aTitle").value.trim(),year=$("aYear").value.trim().length===4?+$("aYear").value||0:0;
@@ -2030,8 +2090,41 @@ async function paintPosterInfo(){
   $("posterInfo").hidden=false;
 }
 
+/* ---------- how to use: a small markdown page ---------- */
+const HOWTO=`# How to use
+
+moviz is your catalogue of the good films you have seen, plus a watch list of the ones you want to see. It helps you find back films you forgot and stumble on new ones like them.
+
+## What it is for
+- **Remember the good ones.** Save the films you loved, so you can recommend them to friends or watch them again.
+- **Build a watch list.** Mark the films you want to see and find them in one place.
+- **Find films again.** Search and filter what you saved to bring back a film you had forgotten.
+- **Discover new films.** Get suggestions close to what you already love.
+
+## The workflow
+1. **Find films.** Swipe through suggestions, or look at new films from the directors and actors you follow.
+2. **Decide on each one.** Save it if it is a good film, add it to your watch list if you want to see it, pass if you are unsure, never if it is not for you.
+3. **Mark the best.** Star the great films and flag the interesting ones, so they rise to the top.
+4. **Use your catalogue.** Browse, search and filter what you saved, and make selections to share with friends.
+
+## Your data
+Everything stays on this device. Export a backup from Settings from time to time.`;
+function md(src){
+  const out=document.createDocumentFragment();let list=null;
+  const inline=(parent,t)=>t.split(/(\*\*[^*]+\*\*)/).forEach(p=>{if(/^\*\*[^*]+\*\*$/.test(p))parent.append(el("strong",p.slice(2,-2)));else if(p)parent.append(p)});
+  for(const line of src.trim().split("\n")){
+    const h=line.match(/^(#{1,3})\s+(.*)/), li=line.match(/^(?:[-*]|\d+\.)\s+(.*)/);
+    if(li){const tag=/^\d/.test(line)?"ol":"ul";if(list?.localName!==tag){list=el(tag);out.append(list)}const x=el("li");inline(x,li[1]);list.append(x);continue}
+    list=null;
+    if(h){const x=el("h"+h[1].length);inline(x,h[2]);out.append(x)}
+    else if(line.trim()){const x=el("p");inline(x,line);out.append(x)}
+  }
+  return out;
+}
+$("how").replaceChildren(md(HOWTO));
+
 /* ---------- start ---------- */
-draw();
+draw();paintFindTab();
 (async()=>{
   try{
     store=await openStore();
@@ -2041,8 +2134,14 @@ draw();
     if(!stale)Object.values(films).filter(f=>f.status!=="yes"&&textOnly(f)).forEach(drop);
     if(!stale)FAVS.map(f=>clean({...f,v:VERSION,status:"yes"})).filter(f=>!known(f)).forEach(put);
     inbox=local.get("inbox",[]).map(x=>x.from?{...card(x),from:x.from}:card(x)).filter(f=>!known(f));local.set("inbox",inbox);
+    if(!stale&&!local.get("seedMigrated",false)){ // the old manual picks become the current selection
+      const picks=Object.values(films).filter(f=>f.seed);
+      if(picks.length&&!csel.films.size){picks.forEach(f=>csel.films.set(idOf(f),snapshot(f)));csel.filter=local.get("findMode","auto")==="manual";saveSel()}
+      picks.forEach(f=>{f.seed=false;put(f)});local.set("seedMigrated",true);
+      if(picks.length)setTimeout(()=>say("Your manual picks are now your current selection."),900);
+    }
     queue=[...inbox];addToQueue(SEED).forEach(f=>f.starter=true);
-    ready=true;paintFilter();if(mode()!=="auto")syncFilter();draw();if(useTmdb())topUp();
+    ready=true;paintFilter();if(mode()!=="auto")syncFilter();draw();paintFindTab();if(useTmdb())topUp();
     savePosters();
     const note=sessionStorage.getItem("imported");if(note){sessionStorage.removeItem("imported");say(note)}
   }catch(e){say(e.message||"Could not load your films. Reload to try again.",true)}
