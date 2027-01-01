@@ -59,6 +59,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .tags{flex:none;max-height:88px;overflow:hidden}
 #swipe.open .art{flex:0 0 36%}
 .round{width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center}
+#swipe.drained{align-items:center;justify-content:center;text-align:center;cursor:default}
 #swipe .round{position:absolute;top:10px;right:10px;z-index:1}
 .similarLeft{position:absolute;top:14px;left:10px;z-index:1;display:flex;gap:6px;max-width:calc(100% - 70px);padding:5px 12px;border-radius:99px;background:#6b4fbb;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}
 #whyBanner{margin:8px 0;padding:10px 14px;border-radius:14px;background:#6b4fbb;color:#fff;font-weight:600;font-size:14px}
@@ -93,7 +94,7 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding-bottom:2px}.chips button{flex:none;padding:5px 11px;font-size:13px;border-radius:99px}
 .chips{scrollbar-width:none;margin:6px 0}.chips::-webkit-scrollbar{display:none}
 #bRecs:active{transform:scale(.97);opacity:.8}
-#selOne button.busy::before,#bRecs.busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+#selOne button.busy::before,#bRecs.busy::before,#bRefill.busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .full{position:fixed;inset:0;z-index:11;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 14px 80px}
 .full .fullHead{position:sticky;top:0;background:var(--bg);padding:10px 0 6px;z-index:1}.fullHead .row{justify-content:space-between;align-items:center;margin:0 0 8px}.fullHead h3{margin:0}
@@ -632,7 +633,7 @@ function keep(add){inbox=add.concat(inbox);local.set("inbox",inbox)}
 async function more(auto){
   if(busy||!ready||queueKey.startsWith("claude:"))return;
   if(!sample&&!useTmdb()){if(auto!==true)say(hosted()?"The find queue can't be filled here.":"Add a TMDB key in Settings, or use AI suggest in Settings.");return}
-  busy=true;const run=gen;let outdated=false;$("bMore").disabled=true;$("bMore").textContent="Finding films…";
+  busy=true;const run=gen;let outdated=false;$("bMore").disabled=true;$("bMore").textContent="Finding films…";if(!queue.length)redraw();
   try{
     const list=await(useTmdb()?fromTmdb():fromClaude());
     if(run!==gen)outdated=true;
@@ -737,18 +738,25 @@ function draw(){
     const back=el("button","Back to automatic");back.onclick=()=>useMode("auto");
     sw.append(el("p","That was all of the AI suggestions.","mute"),back);return;
   }
-  if(!f){sw.append(el("p",!ready?"Loading…":!queueKey?"The find queue is empty. Refill it below.":busy?"Filling the find queue from your manual picks…":!sample&&!useTmdb()?"Manual mode needs a TMDB key (Settings).":"Nothing new from your manual picks. Pick more films, or switch to automatic.","mute"));return}
+  // an empty automatic queue offers its refill in the middle of the card, not below it
+  const dryCard=!f&&ready&&!queueKey;
+  $("bMore").hidden=dryCard||queueKey.startsWith("claude:");sw.classList.toggle("drained",dryCard);
+  if(dryCard){
+    const b=el("button",busy?"Finding films…":"Refill find queue","on");b.id="bRefill";b.disabled=busy;b.classList.toggle("busy",busy);b.onclick=()=>more();
+    sw.append(el("p","The find queue is empty.","mute"),b);return;
+  }
+  if(!f){sw.append(el("p",!ready?"Loading…":busy?"Filling the find queue from your manual picks…":!sample&&!useTmdb()?"Manual mode needs a TMDB key (Settings).":"Nothing new from your manual picks. Pick more films, or switch to automatic.","mute"));return}
   const art=el("div",null,"art");art.append(poster(f));
   sw.append(art,el("h2",f.title,"clamp"),el("div",[f.year||"",f.director,scoreText(f)].filter(Boolean).join(" · "),"mute clamp director"));
-  const more=el("button",null,"round");more.append(icon(open?"close":"expand"));
-  more.setAttribute("aria-label",open?"Hide details":"Show details");more.onclick=toggleCard;
+  const info=el("button",null,"round");info.append(icon(open?"close":"expand"));
+  info.setAttribute("aria-label",open?"Hide details":"Show details");info.onclick=toggleCard;
   if(open){const tags=el("div",null,"tags");[...f.genres,...f.themes].forEach(x=>tags.append(el("span",x,"tag")));if(f.hook)sw.append(el("p",f.hook,"clamp hook"));sw.append(tags)}
   const similar=queue.filter(x=>x.from).length;
   if(similar){
     const count=el("div",null,"similarLeft");
     count.append(el("span","Similar to "+(f.from||queue.find(x=>x.from).from)),el("strong",similar+" left"));sw.append(count);
   }
-  sw.append(more,el("div","KEEP","stamp yes"),el("div","PASS","stamp dunno"),el("div","TO WATCH","stamp want"),el("div","NEVER","stamp no"));
+  sw.append(info,el("div","KEEP","stamp yes"),el("div","PASS","stamp dunno"),el("div","TO WATCH","stamp want"),el("div","NEVER","stamp no"));
   preload();
 }
 const FLY={yes:[1,0],dunno:[-1,0],want:[0,-1],no:[0,1]};
