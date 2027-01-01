@@ -1282,18 +1282,24 @@ async function inGroups(list,n,fn){for(let i=0;i<list.length;i+=n){await Promise
 function paintBusy(){
   const b=$("bRecs");b.disabled=true;b.classList.add("busy");b.textContent="Generating…";$("recsNote").textContent=progress;
 }
-async function recentFromTmdb(){
-  const kept=accepted().filter(f=>!textOnly(f)), cache=local.get("credits",{});let done=0;
-  await inGroups(kept,8,async f=>{
+/* who directed and played in each film, looked up once and remembered */
+async function fillCredits(films_,tick){
+  const got={};let done=0;
+  await inGroups(films_,8,async f=>{
     let id=f.tmdb;
     if(!id){const hit=await search(f);if(!hit)return;id=f.tmdb=hit.id;put(f)}
-    if(!cache[id]){
+    if(!local.get("credits",{})[id]){
       const c=(await movieData(id)).credits;
-      cache[id]={d:c.crew.filter(p=>p.job==="Director").map(p=>[p.id,p.name]),c:c.cast.slice(0,5).map(p=>[p.id,p.name])};
+      got[id]={d:c.crew.filter(p=>p.job==="Director").map(p=>[p.id,p.name]),c:c.cast.slice(0,5).map(p=>[p.id,p.name])};
     }
-    progress=`Reading your films… ${++done} of ${kept.length}`;paintBusy();
+    tick(++done);
   });
-  local.set("credits",cache);
+  const cache={...local.get("credits",{}),...got};local.set("credits",cache);
+  return{cache,done};
+}
+async function recentFromTmdb(){
+  const kept=accepted().filter(f=>!textOnly(f));
+  const{cache,done}=await fillCredits(kept,n=>{progress=`Reading your films… ${n} of ${kept.length}`;paintBusy()});
   if(kept.length&&!done)throw new Error("TMDB didn't answer");
   const tally=tallyPeople(kept,f=>cache[f.tmdb]), people=favourites(tally), following=followed(people);
   const now=new Date(), today=now.toISOString().slice(0,10), since=years()?(now.getFullYear()-years())+today.slice(4):"0";
@@ -1369,17 +1375,28 @@ function paintPeople(r){
 }
 let whoPages;
 const whoRows=new Map();
-function openPeople(role){
-  const r=storedRecs(), tally=myPeople(), auto=autoPeople(r,tally), all=new Map();
+/* everyone from my films in this role, plus anyone else I follow */
+function peopleList(role){
+  const tally=myPeople(), auto=autoPeople(storedRecs(),tally), all=new Map();
   for(const p of tally[role].values())all.set(whoKey(p),p);
-  for(const p of [...auto,...Object.values(choices().added)])if(p.role===role&&!all.has(whoKey(p)))all.set(whoKey(p),{...p,films:0,score:0});
-  editing_={role,auto,list:[...all.values()].sort((a,b)=>b.films-a.films||b.score-a.score||a.name.localeCompare(b.name))};
+  for(const p of [...auto,...Object.values(choices().added)])if(p.role===role&&!all.has(whoKey(p)))all.set(whoKey(p),{...p,films:0});
+  return{role,auto,list:[...all.values()].sort((a,b)=>b.films-a.films||a.name.localeCompare(b.name))};
+}
+async function openPeople(role){
+  const session=editing_=peopleList(role);
   $("whoTitle").textContent=role==="director"?"Directors":"Actors";$("whoQ").value="";$("who").hidden=false;$("who").scrollTop=0;
   paintWho();
+  if(!useTmdb())return;
+  // films not looked up yet would be missing from the list and its counts
+  const cache=local.get("credits",{}), missing=accepted().filter(f=>!textOnly(f)&&!cache[f.tmdb]);
+  if(!missing.length)return;
+  const here=()=>editing_&&editing_.role===session.role;
+  await fillCredits(missing,n=>{if(here())$("whoNote").textContent=`Reading your films… ${n} of ${missing.length}`});
+  if(here()){editing_=peopleList(editing_.role);paintWho($("whoList").childElementCount)}
 }
 function personToggle(p){
   const b=el("button",null,"who"), name=el("span",p.name), state=el("b"), key=whoKey(p);
-  name.append(el("small",p.films?p.films+(p.films===1?" film":" films")+" you kept":"not in your films"));b.append(name,state);
+  if(p.films)name.append(el("small",p.films+(p.films===1?" film":" films")));b.append(name,state);
   const paint=()=>{const on=followed(editing_.auto).some(x=>whoKey(x)===key);state.textContent=on?"Following":"Follow";b.setAttribute("aria-pressed",on);return on};
   b.onclick=()=>{
     const c=choices(), auto=editing_.auto.some(x=>whoKey(x)===key);
@@ -1389,11 +1406,15 @@ function personToggle(p){
   };
   paint();return b;
 }
-function paintWho(){
-  const {role,list}=editing_, q=norm($("whoQ").value), found=list.filter(p=>!q||norm(p.name).includes(q));
-  $("whoNote").textContent=!list.length?(role==="actor"?useTmdb()?"Tap Generate once to list the actors from your films.":"Actors appear here after Generate.":"Keep some films first.")
-    :!found.length?"No name matches.":found.length+" "+(role==="director"?"directors":"actors")+", most films first";
-  (whoPages||=pager($("whoList"),personToggle))(found,0);
+function paintWho(keep=0){
+  const {role,list,auto}=editing_, q=norm($("whoQ").value), found=list.filter(p=>!q||norm(p.name).includes(q));
+  $("whoNote").textContent=!list.length?(role==="actor"?useTmdb()?"Keep some films first.":"Actors appear here after Generate.":"Keep some films first.")
+    :!found.length?"No name matches.":"";
+  // followed first; the order holds while you tap, so rows don't jump away
+  const on=new Set(followed(auto).map(whoKey));
+  const rows=[["Following",found.filter(p=>on.has(whoKey(p)))],["Not following",found.filter(p=>!on.has(whoKey(p)))]]
+    .flatMap(([title,people])=>people.length?[title,...people]:[]);
+  (whoPages||=pager($("whoList"),x=>typeof x==="string"?el("h4",x,"mute"):personToggle(x)))(rows,keep);
 }
 $("whoQ").oninput=()=>whoSoon();
 $("whoDone").onclick=()=>{$("who").hidden=true;editing_=null;outcome="";const y=scrollY;paintRecs();scrollTo(0,y)};
