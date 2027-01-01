@@ -117,7 +117,7 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 .selCard{display:block;width:100%;text-align:left;margin-bottom:10px}.selCard small{display:block;color:var(--mute);font-weight:400}
 .thumbs{display:flex;gap:6px;margin-top:8px}.thumbs>*{width:18%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;overflow:hidden;font-size:10px}
 #selName,#selText{width:100%;box-sizing:border-box;font-size:16px;margin:8px 0}#selOne .row{flex-wrap:wrap;gap:8px;margin:8px 0}
-.sortRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}.sortRow select{width:auto;margin:0;padding:4px 0;border:0;background:transparent;color:inherit;font-size:16px;font-weight:600;text-align:right}
+.sortRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}.sortRow select{width:auto;margin:0;padding:4px 18px 4px 0;border:0;-webkit-appearance:none;appearance:none;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%238a8376' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right center/12px 8px;color:inherit;font-size:16px;font-weight:600;text-align:right;text-align-last:right}
 .chips select{flex:none;width:auto;padding:4px 8px;font-size:16px;border-radius:99px}
 .chips button.not{border-color:var(--no);color:var(--no);text-decoration:line-through}
 .tile.new img,.tile.new .blank{outline:2px solid rgba(60,140,220,.6);outline-offset:3px}
@@ -826,10 +826,11 @@ const hasTag=(f,t)=>{const all=tagsOf(f);return all.includes(t)||(t==="musical"&
 const isShort=f=>f.runtime>0?f.runtime<=40:hasTag(f,"short")||hasTag(f,"short film");
 const isMain=(f,c)=>c==="short"?isShort(f):hasTag(f,c);
 const decade=f=>f.year?Math.floor(f.year/10)*10:0;
+const EARLY=1920, period=f=>f.year?Math.max(EARLY,decade(f)):0; // the filter chip a film falls under
 const meets=(want,has)=>!want||has===(want>0);
 /* a film has one decade, so chosen decades add up; everything else narrows down */
 function passes(f,s=xf){
-  const d=decade(f), some=Object.values(s.decades).includes(1);
+  const d=period(f), some=Object.values(s.decades).includes(1);
   return meets(s.watch,!!f.watch)&&s.decades[d]!==-1&&(!some||s.decades[d]===1)
     &&MAIN.every(c=>meets(s.cats[c],isMain(f,c)))&&Object.entries(s.tags).every(([t,w])=>meets(w,hasTag(f,t)));
 }
@@ -893,8 +894,8 @@ function filtered(p,s,all,redraw,extras=[]){
   const after=fn=>()=>{fn();s.save();redraw()}, done=after(()=>{});
   $(p+"Toggles").replaceChildren(...extras,
     ...(s.empty()?[]:[chip("✕ Clear",false,after(s.clear))]));
-  const decades=[...new Set([...all.map(decade).filter(Boolean),...Object.keys(s.decades).map(Number)])].sort((a,b)=>b-a);
-  $(p+"Decades").replaceChildren(...decades.map(d=>tri(d+"s",s.decades,d,done)));
+  const decades=[...new Set([...all.map(period).filter(Boolean),...Object.keys(s.decades).map(Number)])].sort((a,b)=>b-a);
+  $(p+"Decades").replaceChildren(...decades.map(d=>tri(d===EARLY?"Before 1930":d+"s",s.decades,d,done)));
   $(p+"Cats").replaceChildren(...MAIN.map(c=>tri(c==="short"?"Short films":cap(c),s.cats,c,done)));
   /* common genres first, then my marks and the most frequent tags; the rest sit in the menu */
   const counts={};all.forEach(f=>tagsOf(f).forEach(t=>counts[t]=(counts[t]||0)+1));
