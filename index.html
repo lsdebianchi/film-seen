@@ -1915,7 +1915,8 @@ $("bJson").onclick=async()=>{
   const settings=Object.fromEntries(KEPT.map(k=>[k,local.get(k,null)]).filter(([,v])=>v!=null));
   const data=JSON.stringify({app:"my-films",at:Date.now(),films:Object.values(films),settings});
   if(hosted())return exportFile("my-films-backup.json",data);
-  await handOver(new File([data],"my-films-backup.json",{type:"application/json"})); // a Home Screen app saves through the share sheet
+  // plain text keeps its name in iOS, which mislabels a JSON download; dated so copies stay apart
+  await handOver(new File([data],"my-films-backup-"+new Date().toISOString().slice(0,10)+".txt",{type:"text/plain"}));
 };
 /* skip the ten-minute page cache; saved data is untouched */
 $("bUpdate").hidden=hosted();
