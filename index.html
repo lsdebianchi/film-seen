@@ -243,9 +243,9 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 @media (prefers-reduced-motion:reduce){.fx .ic,.fx,.fx::after,.verdict .pill,.verdict button.nudge{animation:none!important;transition:none!important}}
 /* Rediscover opening: posters flip in one after another, then titles fade in, then the marks stamp on */
 #grid.intro{perspective:900px}
-#grid.intro .tile.ia .open>:first-child{animation:flipIn .5s cubic-bezier(.25,.8,.3,1) backwards;animation-delay:calc(var(--i)*70ms);transform-origin:center}
-#grid.intro .tile.ia .open>span{animation:fadeIn .45s ease-out backwards;animation-delay:calc(var(--ends) + var(--i)*18ms)}
-#grid.intro .tile.ia .tileMarks>*{animation:stampIn .32s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:calc(var(--ends) + 480ms + var(--i)*45ms)}
+#grid.intro .tile.ia .open>:first-child{animation:flipIn .5s cubic-bezier(.25,.8,.3,1) backwards;animation-delay:calc(var(--i)*70ms - var(--el,0ms));transform-origin:center}
+#grid.intro .tile.ia .open>span{animation:fadeIn .45s ease-out backwards;animation-delay:calc(var(--ends) + var(--i)*18ms - var(--el,0ms))}
+#grid.intro .tile.ia .tileMarks>*{animation:stampIn .32s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:calc(var(--ends) + 480ms + var(--i)*45ms - var(--el,0ms))}
 @keyframes flipIn{from{transform:rotateY(90deg)}}
 @keyframes stampIn{from{transform:scale(2.4);opacity:0}55%{opacity:1}}
 @media (prefers-reduced-motion:reduce){#grid.intro .tile.ia *{animation:none!important}}
@@ -1058,22 +1058,34 @@ function sorted(list,kind){
     added:(a,b)=>(b.saved||0)-(a.saved||0)||byTitle(a,b),random:(a,b)=>dice(a)-dice(b)};
   return[...list].sort(orders[kind]||orders.best);
 }
-/* plays once per opening of the app, and not again within 20 minutes of the last time */
+/* plays once per opening of the app, and not again within 20 minutes of the last time.
+   "Opening" covers a fresh load, and a pinned iOS app coming back to the front after being away. */
 const INTRO_GAP=20*60000;
-let introArmed=Date.now()-local.get("introAt",0)>INTRO_GAP, hiddenAt=0, introTimer=0;
-document.addEventListener("visibilitychange",()=>{
-  if(document.hidden){hiddenAt=Date.now();return}
-  if(hiddenAt&&Date.now()-hiddenAt>INTRO_GAP&&Date.now()-local.get("introAt",0)>INTRO_GAP)introArmed=true;
-});
+let introArmed=Date.now()-local.get("introAt",0)>INTRO_GAP, introStart=0, introEnd=0, introTimer=0;
+function awayCheck(){ // back in front: arm again if we were away long enough
+  const away=Date.now()-local.get("activeAt",Date.now());
+  if(away>INTRO_GAP&&Date.now()-local.get("introAt",0)>INTRO_GAP)introArmed=true;
+}
+const markActive=()=>local.set("activeAt",Date.now());
+document.addEventListener("visibilitychange",()=>{if(document.hidden)markActive();else awayCheck()});
+addEventListener("pagehide",markActive);
+addEventListener("pageshow",e=>{if(e.persisted)awayCheck()});
+markActive();
+/* put tiles into the running intro; those rebuilt while it runs (enrichment redraws the grid) join in where it is */
+function tagIntro(){
+  const grid=$("grid");
+  grid.style.setProperty("--el",Math.max(0,Date.now()-introStart)+"ms");
+  [...grid.querySelectorAll(".tile")].filter(t=>t.getBoundingClientRect().top<innerHeight).slice(0,24).forEach((t,i)=>{t.classList.add("ia");t.style.setProperty("--i",i)});
+}
 function playIntro(){
-  const grid=$("grid"), tiles=[...grid.querySelectorAll(".tile")].filter(t=>t.getBoundingClientRect().top<innerHeight).slice(0,24); // only what can be seen
-  if(!tiles.length||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
-  introArmed=false;local.set("introAt",Date.now());
-  tiles.forEach((t,i)=>{t.classList.add("ia");t.style.setProperty("--i",i)});
-  const ends=tiles.length*70+430;
-  grid.style.setProperty("--ends",ends+"ms");grid.classList.add("intro");
+  const grid=$("grid"), n=[...grid.querySelectorAll(".tile")].filter(t=>t.getBoundingClientRect().top<innerHeight).slice(0,24).length; // only what can be seen
+  if(!n||matchMedia("(prefers-reduced-motion:reduce)").matches)return; // nothing to show yet: stay armed
+  introArmed=false;local.set("introAt",Date.now());markActive();
+  const ends=n*70+430, total=ends+480+n*45+500;
+  introStart=Date.now();introEnd=introStart+total;
+  grid.style.setProperty("--ends",ends+"ms");tagIntro();grid.classList.add("intro");
   clearTimeout(introTimer);
-  introTimer=setTimeout(()=>{grid.classList.remove("intro");tiles.forEach(t=>t.classList.remove("ia"))},ends+480+tiles.length*45+500);
+  introTimer=setTimeout(()=>{introEnd=0;grid.classList.remove("intro");grid.querySelectorAll(".ia").forEach(t=>t.classList.remove("ia"))},total);
 }
 function explore(fresh){
   const all=accepted(), watch={v:xf.watch};
@@ -1082,7 +1094,7 @@ function explore(fresh){
   $("xShuffle").hidden=xf.sort!=="random";
   (gridPages||=pager($("grid"),tile))(sorted(found,xf.sort).map(f=>({f})),fresh===true?0:$("grid").childElementCount);
   if(!found.length)$("grid").append(el("p",all.length?"No films match.":"Save some films on Find first.","mute"));
-  if(introArmed&&!$("exploreView").hidden)playIntro();
+  if(!$("exploreView").hidden){if(Date.now()<introEnd)tagIntro();else if(introArmed)playIntro()}
   paintPicking();
 }
 function watchList(fresh){
