@@ -2162,7 +2162,7 @@ $("bJson").onclick=async()=>{
 $("appBox").hidden=hosted();
 $("bUpdate").onclick=async()=>{
   say("Fetching the latest version…",true);
-  try{if(!(await fetch(location.href,{cache:"reload"})).ok)throw 0;location.reload()}
+  try{if(!(await fetch(location.href,{cache:"reload"})).ok)throw 0;local.set("introAt",0);location.reload()} // a refresh starts Rediscover's opening animation over
   catch{say("Couldn't reach the site. Try again.")}
 };
 document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{
