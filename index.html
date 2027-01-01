@@ -285,11 +285,11 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
   </div>
   <div id="tmdbBox" class="card panel" hidden>
     <h3>TMDB key</h3>
-    <input id="key" type="password" autocomplete="off" placeholder="TMDB API key (v3)"><div class="row"><button id="bKey">Save key</button></div>
+    <input id="key" type="password" autocomplete="off" placeholder="TMDB API key (v3)"><div class="row"><button id="bKey">Save key</button><button data-copy="key">Copy key</button></div>
     <p class="mute">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     <h3>OMDb key (Metascore)</h3>
     <p class="mute">Optional. Free from omdbapi.com. With it, Find ranks by Metascore.</p>
-    <input id="okey" type="password" autocomplete="off" placeholder="OMDb API key"><div class="row"><button id="bOkey">Save key</button></div>
+    <input id="okey" type="password" autocomplete="off" placeholder="OMDb API key"><div class="row"><button id="bOkey">Save key</button><button data-copy="okey">Copy key</button></div>
   </div>
 </section>
 
@@ -1925,6 +1925,10 @@ $("bUpdate").onclick=async()=>{
   try{if(!(await fetch(location.href,{cache:"reload"})).ok)throw 0;location.reload()}
   catch{say("Couldn't reach the site. Try again.")}
 };
+document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{
+  const key=local.get(b.dataset.copy==="key"?"tmdbKey":"omdbKey","");if(!key){say("No key saved.");return}
+  try{await navigator.clipboard.writeText(key);say("Key copied.")}catch{say("Couldn't copy the key.")}
+});
 $("bCsv").onclick=()=>{
   const cell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
   const yes=v=>v?"yes":"";
