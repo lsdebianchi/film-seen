@@ -295,6 +295,7 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
     <h3>App</h3>
     <div class="row"><button id="bUpdate">Update app</button></div>
     <p class="mute">Loads the latest version. Your data stays.</p>
+    <p id="posterInfo" class="mute" hidden></p>
   </div>
 </section>
 
@@ -1587,7 +1588,7 @@ const TITLES={swipeView:"Find",recsView:"New recommendations",seenView:"List",wa
 function show(view){
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
-  $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";clearTimeout(tapTimer);tapped=null;paintPicking();$("bFilter").hidden=view!=="swipeView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
+  $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=view!=="swipeView";clearTimeout(tapTimer);tapped=null;paintPicking();if(view==="moreView")paintPosterInfo();$("bFilter").hidden=view!=="swipeView";$("filterPop").hidden=true;paintFilter();menu(false);say("");
   if(view==="swipeView"){syncFilter();redraw()}if(view==="seenView")list();if(view==="recsView")recsPage();if(view==="selectionsView")selectionsPage();if(view==="watchView"){watchList();enrich()}
   if(view==="exploreView"){explore();enrich()}if(view==="filmView")filmPage();if(view==="personView")personPage();
   scrollTo(0,0);bar.classList.remove("away");lastY=0;
@@ -1977,6 +1978,35 @@ $("bOkey").onclick=async()=>{
 };
 $("bKey").onclick=()=>{local.set("tmdbKey",$("key").value.trim());looked.clear();say("Key saved.");redraw();preload()};
 
+/* ---------- posters kept on the device ---------- */
+const POSTERS="posters-v1", KEPT_POSTERS=2000, OTHER_POSTERS=500;
+const canSave=()=>!hosted()&&"serviceWorker" in navigator&&"caches" in window;
+/* fetch the kept films' posters that are missing, then drop the oldest of the rest */
+async function savePosters(){
+  if(!canSave())return;
+  try{
+    await navigator.serviceWorker.register("sw.js");
+    navigator.storage?.persist?.().catch(()=>{});
+    const cache=await caches.open(POSTERS), have=new Set((await cache.keys()).map(r=>r.url));
+    const kept=new Set(accepted().map(f=>f.poster).filter(u=>u.startsWith("https://image.tmdb.org/")).slice(0,KEPT_POSTERS));
+    let failed=0;
+    for(const url of kept){
+      if(have.has(url))continue;
+      if(!navigator.onLine||failed>4)break;
+      try{const res=await fetch(url,{mode:"cors",credentials:"omit"});if(!res.ok)throw 0;await cache.put(url,res);failed=0}catch{failed++}
+      await new Promise(r=>setTimeout(r,120));
+    }
+    const others=(await cache.keys()).filter(r=>!kept.has(r.url));
+    for(const r of others.slice(0,Math.max(0,others.length-OTHER_POSTERS)))await cache.delete(r);
+  }catch{}
+}
+async function paintPosterInfo(){
+  if(!canSave())return;
+  const n=(await (await caches.open(POSTERS)).keys()).length, used=(await navigator.storage?.estimate?.())?.usage;
+  $("posterInfo").textContent=n+" posters saved on this device"+(used?" · app storage "+Math.round(used/1e6)+" MB":"")+".";
+  $("posterInfo").hidden=false;
+}
+
 /* ---------- start ---------- */
 draw();
 (async()=>{
@@ -1990,6 +2020,7 @@ draw();
     inbox=local.get("inbox",[]).map(x=>x.from?{...card(x),from:x.from}:card(x)).filter(f=>!known(f));local.set("inbox",inbox);
     queue=[...inbox];addToQueue(SEED).forEach(f=>f.starter=true);
     ready=true;paintFilter();if(mode()!=="auto")syncFilter();draw();if(useTmdb())topUp();
+    savePosters();
     const note=sessionStorage.getItem("imported");if(note){sessionStorage.removeItem("imported");say(note)}
   }catch(e){say(e.message||"Could not load your films. Reload to try again.",true)}
 })();
