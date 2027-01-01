@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My Films</title>
+<title>moviz</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Films">
+<meta name="apple-mobile-web-app-title" content="moviz">
 <meta name="theme-color" content="#f5f2ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icon.png">
@@ -56,8 +56,8 @@ nav button{flex:none;border:0;text-align:left;padding:14px 12px;font-size:17px;f
 .clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 #swipe h2{margin:0;font-size:22px;line-height:1.2;-webkit-line-clamp:2}
 .director{-webkit-line-clamp:1}#swipe.open .director{display:block;overflow:visible}.hook{-webkit-line-clamp:8;margin:4px 0;font-size:14px}
-.tags{flex:none;max-height:88px;overflow:hidden}
-#swipe.open .art{flex:0 0 36%}
+.tags{flex:none;max-height:88px;overflow:hidden}#swipe.open .tags{max-height:none}#swipe.open .hook{flex:0 1 auto;min-height:0}
+#swipe.open .art{flex:1 1 0;min-height:60px}
 .round{width:40px;height:40px;padding:0;border-radius:50%;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center}
 #swipe.drained{align-items:center;justify-content:center;text-align:center;cursor:default}
 #swipe .round{position:absolute;top:10px;right:10px;z-index:1}
@@ -157,7 +157,7 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 </div>
 <div id="shade" class="shade" hidden></div>
 <nav id="menu" hidden>
-  <strong>My films</strong>
+  <strong>moviz</strong>
   <button data-v="swipeView" class="on">Find</button>
   <button data-v="seenView">List</button>
   <button data-v="exploreView">Explore</button>
@@ -268,6 +268,12 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 </section>
 
 <section id="moreView" hidden>
+  <div id="appBox" class="card panel">
+    <h3>App</h3>
+    <div class="row"><button id="bUpdate">Refresh app</button></div>
+    <p class="mute">Use any time. It doesn't mean an update is waiting. Your data stays.</p>
+    <p id="posterInfo" class="mute" hidden></p>
+  </div>
   <div class="card panel">
     <h3>AI suggest</h3>
     <p class="mute">1. Copy your taste report and paste it into an AI chat.<br>2. Paste the AI's reply below.<br>3. Go through the films on Find.</p>
@@ -290,12 +296,6 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
     <h3>OMDb key (Metascore)</h3>
     <p class="mute">Optional. Free from omdbapi.com. With it, Find ranks by Metascore.</p>
     <input id="okey" type="password" autocomplete="off" placeholder="OMDb API key"><div class="row"><button id="bOkey">Save key</button><button data-copy="okey">Copy key</button></div>
-  </div>
-  <div id="appBox" class="card panel">
-    <h3>App</h3>
-    <div class="row"><button id="bUpdate">Update app</button></div>
-    <p class="mute">Loads the latest version. Your data stays.</p>
-    <p id="posterInfo" class="mute" hidden></p>
   </div>
 </section>
 
@@ -1556,7 +1556,7 @@ function paintFilter(){
   const picks=n+(n===1?" manual pick":" manual picks");
   $("filterInfo").textContent=m==="claude"?"AI suggest: "+left+" left to check.":m==="manual"?"Manual: the queue fills from your "+picks+".":"Automatic: the queue fills from all your kept films."+(n?" You have "+picks+".":" For manual, first mark films as Manual pick (swipe right in List).");
   $("fSkip").className=m==="auto"?"on":"";$("fUse").className=m==="manual"?"on":"";$("fClaude").className=m==="claude"?"on":"";
-  $("fUse").textContent=n?"Manual ("+n+")":"Manual";$("fUse").disabled=$("fClear").disabled=!n;
+  $("fUse").textContent=n?"Manual ("+n+")":"Manual";$("fUse").disabled=!n;$("fClear").hidden=!n;
   $("fClaude").hidden=!left;$("fClaude").textContent="AI suggest ("+left+")";
   for(const id of ["xClaude","bGoClaude"]){$(id).hidden=!left;$(id).textContent="Go through AI suggest ("+left+")"}
 }
