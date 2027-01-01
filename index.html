@@ -1176,7 +1176,7 @@ function editSection(f){
     b.onclick=()=>{
       fxNext={mark:key};
       const rec=record();setMark(rec,key);paintFilter();
-      const text=key==="watch"?(rec.watch?"Added to Watch List":"Removed from Watch List"):!had?rec.title+": saved, "+label.toLowerCase():"";
+      const text=!had?rec.title+": saved, "+label.toLowerCase():"";
       if(text)say(text);
       filmPage();
     };
@@ -1211,7 +1211,11 @@ function filmPage(){
   const f=films[current]||extra.get(current);
   if(!f){if(current&&!$("filmView").hidden)$("bBack").onclick();return} // deleted
   $("title").textContent=f.title;
-  const hero=el("div",null,"hero");hero.append(poster(f));
+  // rebuilding the page must not reload the poster, or it blinks: keep the same picture when nothing about it changed
+  const prev=$("detail").firstElementChild, same=prev?.classList.contains("hero")&&prev.dataset.id===current&&prev.dataset.poster===String(f.poster||"");
+  let hero;
+  if(same){hero=prev;hero.classList.remove("picked","small")}
+  else{hero=el("div",null,"hero");hero.append(poster(f));hero.dataset.id=current;hero.dataset.poster=f.poster||""}
   findPoster(f,filmPage);
   hero.onclick=()=>{if(selecting())tap(hero,null,()=>pick(films[current]||extra.get(current)))};
   if(selecting()&&csel.films.has(current))hero.classList.add("picked");
