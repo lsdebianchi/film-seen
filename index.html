@@ -1783,9 +1783,12 @@ function paintPanel(){
     form.append(input,ok,no);box.replaceChildren(head,form);input.focus();return;
   }
   const actions=el("div",null,"selActions"), save=el("button","Save","on"), clear=el("button","Clear");
-  save.disabled=clear.disabled=!n;
+  save.disabled=!n;clear.disabled=!n&&!csel.on;
   save.onclick=()=>{naming=true;paintPanel()};
-  clear.onclick=()=>{csel.films.clear();csel.id=null;csel.name="";csel.filter=false;saveSel();paintPicking();syncFindFilter()};
+  clear.onclick=()=>{ // back to a blank start: nothing selected, filter and double tap off
+    Object.assign(csel,{id:null,name:"",filter:false,on:false});csel.films.clear();saveSel();
+    closeSel();paintPicking();syncFindFilter();$("selPop").hidden=false;
+  };
   actions.append(save,clear);
   const sw_=(label,on,fn)=>{const b=el("button",null,"selToggle");b.append(el("span",label),el("b",on?"On":"Off"));b.setAttribute("aria-pressed",on);b.onclick=fn;return b};
   const filter=sw_("Filter Find by this selection",csel.filter,()=>{csel.filter=!csel.filter;saveSel();paintSel();syncFindFilter()});
