@@ -1809,7 +1809,7 @@ function paintPanel(){
     form.append(input,ok,no);box.replaceChildren(head,form);input.focus();return;
   }
   const actions=el("div",null,"selActions"), save=el("button","Save","on"), clear=el("button","Clear");
-  save.disabled=!n;clear.disabled=!n&&!csel.on;
+  save.disabled=!n; // Clear is always there: it throws everything away and ends selection mode
   save.onclick=()=>{naming=true;paintPanel()};
   clear.onclick=()=>{ // back to a blank start: nothing selected, filter and double tap off
     Object.assign(csel,{id:null,name:"",filter:false,on:false});csel.films.clear();saveSel();
