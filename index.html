@@ -168,18 +168,23 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 .tile .quickAdd{position:absolute;top:4px;right:4px;width:34px;height:34px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1b7a47;border-color:#1b7a47;color:#fff}
 /* film page: edit controls */
 .editBox{margin-top:6px}
-.verdict{display:flex;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:10px 0 8px;background:var(--card)}
-.verdict button{flex:1;border:0;border-radius:0;padding:12px 6px;font-weight:600;color:var(--mute);background:none}
+.verdict{position:relative;display:flex;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:10px 0 8px;background:var(--card)}
+.verdict button{position:relative;z-index:1;flex:1;border:0;border-radius:0;padding:12px 6px;font-weight:600;color:var(--mute);background:none;transition:color .2s}
 .verdict button+button{border-left:1px solid var(--line)}
 .verdict button:active{transform:none}
-.verdict .vNo.on{background:var(--no);color:var(--bg)}
-.verdict .vPass.on{background:color-mix(in srgb,var(--blue) 72%,var(--card));color:var(--bg)}
-.verdict .vSave.on{background:var(--yes);color:var(--bg)}
+.verdict button.on{color:var(--bg)}
+/* the coloured block slides to the chosen verdict */
+.verdict .pill{position:absolute;top:0;bottom:0;left:0;width:calc(100%/3);z-index:0;transition:transform .34s cubic-bezier(.3,1.35,.5,1),background-color .25s,opacity .2s}
+.verdict .pill.vNo{background:var(--no)}.verdict .pill.vPass{background:color-mix(in srgb,var(--blue) 72%,var(--card))}.verdict .pill.vSave{background:var(--yes)}
+.verdict .pill.enter{opacity:0}
+.verdict button.nudge{animation:nudge .34s}
+@keyframes nudge{40%{transform:scale(1.12)}}
 .iconRow{display:flex;gap:8px;margin:8px 0}
 .iconRow .mk{flex:1;height:46px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--mute)}
 .iconRow .mk.watch.on{background:var(--blue);border-color:var(--blue);color:var(--bg)}
 .iconRow .mk.great.on{background:var(--card);border-color:var(--gold);color:var(--gold);box-shadow:inset 0 0 0 100px rgba(214,158,46,.2)}
 .iconRow .mk.great.on .ic{fill:currentColor}
+.iconRow .mk,.mark{position:relative}
 .iconRow .mk.interesting.on{background:var(--card);border-color:var(--blue);color:var(--blue);box-shadow:inset 0 0 0 100px rgba(42,127,193,.2)}
 .newTagLine{margin-top:8px}
 .tagAdd{padding:3px 12px;font-size:13px;border-radius:99px;border-style:dashed;color:var(--mute)}
@@ -225,6 +230,17 @@ h2 .flags,strong .flags{display:inline-flex;margin-left:7px;vertical-align:middl
 .prose .tag.yes{background:var(--yes)}.prose .tag.want{background:var(--blue)}.prose .tag.dunno{background:var(--gold)}.prose .tag.no{background:var(--no)}
 .prose li:has(.tag){list-style:none;margin-left:-22px;margin-bottom:10px}
 .prose p .ic,.prose li .ic{width:16px;height:16px;vertical-align:-3px}
+/* the three marks: star celebrates, exclamation is mysterious, eye is decisive */
+.fx.great .ic{animation:celebrate .6s cubic-bezier(.2,.8,.3,1.2)}
+.fx.great::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:2px solid var(--gold);pointer-events:none;animation:ring .6s ease-out forwards}
+.fx.interesting .ic{animation:mystery .8s ease-out}
+.fx.watch .ic{animation:decide .28s cubic-bezier(.2,.9,.3,1.15)}.fx.watch{animation:thunk .28s}
+@keyframes celebrate{0%{transform:scale(.3) rotate(-140deg)}55%{transform:scale(1.5) rotate(25deg)}78%{transform:scale(.92) rotate(-8deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(4);opacity:0}}
+@keyframes mystery{0%{opacity:0;filter:blur(6px);transform:translateY(10px) scale(.7)}45%{opacity:1;filter:blur(0) drop-shadow(0 0 9px var(--blue));transform:translateY(-4px) scale(1.15) rotate(0)}62%{transform:translateY(-2px) rotate(-12deg)}78%{transform:rotate(9deg)}90%{transform:rotate(-4deg)}100%{filter:blur(0) drop-shadow(0 0 0 transparent);transform:none}}
+@keyframes decide{0%{transform:scale(1.9);opacity:.15}55%{transform:scale(.82);opacity:1}100%{transform:scale(1)}}
+@keyframes thunk{0%{transform:scale(.93)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.fx .ic,.fx,.fx::after,.verdict .pill,.verdict button.nudge{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -835,7 +851,8 @@ function paintMarks(){
     const on=!!f&&marksFor(f)[key];$(id).classList.toggle("on",on);$(id).setAttribute("aria-pressed",on);$(id).disabled=!f;
   }
 }
-["great","interesting"].forEach(key=>$(key==="great"?"bGreat":"bInteresting").onclick=()=>{const f=queue[0];if(!f||leaving)return;const m=marksFor(f);m[key]=!m[key];paintMarks()});
+["great","interesting"].forEach(key=>$(key==="great"?"bGreat":"bInteresting").onclick=()=>{const f=queue[0];if(!f||leaving)return;const m=marksFor(f);m[key]=!m[key];paintMarks();if(m[key])playFx($(key==="great"?"bGreat":"bInteresting"))});
+function playFx(b){b.classList.remove("fx");void b.offsetWidth;b.classList.add("fx")}
 function toggleCard(){const f=queue[0];if(!f||leaving)return;openCard=openCard===idOf(f)?"":idOf(f);draw()}
 function draw(){
   const f=queue[0];sw.style.transition=sw.style.transform=sw.style.boxShadow="";sw.replaceChildren();
@@ -1104,14 +1121,22 @@ function tagList(f,editable){
    On a film that is not saved yet, the first tap saves it. */
 const VERDICTS=[["no","Never","vNo"],["dunno","Pass","vPass"],["yes","Save","vSave"]];
 const TOGGLES=[["watch","eye","To watch"],["great","star","Great"],["interesting","bang","Interesting"]];
+let fxNext=null; // what was just clicked, so the rebuilt buttons can play their animation
 function editSection(f){
-  const now=films[current]||null, had=!!now;
+  const now=films[current]||null, had=!!now, fx=fxNext;fxNext=null;
   const record=()=>{const rec=films[current]||adopt(f);current=idOf(rec);return rec};
   const group=el("div",null,"verdict");group.setAttribute("role","group");group.setAttribute("aria-label","Verdict");
+  const at=st=>VERDICTS.findIndex(v=>v[0]===st);
+  if(had&&at(now.status)>=0){
+    const to=at(now.status), from=fx?.verdict!==undefined?at(fx.verdict):to, pill=el("span",null,"pill "+VERDICTS[from>=0?from:to][2]+(from<0?" enter":""));
+    pill.style.transform="translateX("+(from>=0?from:to)*100+"%)";group.append(pill);
+    if(from!==to)requestAnimationFrame(()=>requestAnimationFrame(()=>{pill.className="pill "+VERDICTS[to][2];pill.style.transform="translateX("+to*100+"%)"}));
+  }
   for(const [status,label,cls] of VERDICTS){
-    const on=had&&now.status===status, b=el("button",label,cls+(on?" on":""));b.setAttribute("aria-pressed",on);
+    const on=had&&now.status===status, b=el("button",label,cls+(on?" on":"")+(on&&fx?.verdict!==undefined?" nudge":""));b.setAttribute("aria-pressed",on);
     b.onclick=()=>{
       if(on)return;
+      fxNext={verdict:had?now.status:null};
       const rec=record();setState(rec,status);paintFilter();
       if(!had||!films[idOf(rec)])say(verdictText(rec,status));
       filmPage();
@@ -1120,9 +1145,10 @@ function editSection(f){
   }
   const icons=el("div",null,"iconRow");
   for(const [key,name,label] of TOGGLES){
-    const on=had&&!!now[key], b=el("button",null,"mk "+key+(on?" on":""));
+    const on=had&&!!now[key], b=el("button",null,"mk "+key+(on?" on":"")+(on&&fx?.mark===key?" fx":""));
     b.append(icon(name));b.setAttribute("aria-label",label);b.title=label;b.setAttribute("aria-pressed",on);b.disabled=had&&now.status==="no";
     b.onclick=()=>{
+      fxNext={mark:key};
       const rec=record();setMark(rec,key);paintFilter();
       const text=key==="watch"?(rec.watch?"Added to Watch List":"Removed from Watch List"):!had?rec.title+": saved, "+label.toLowerCase():"";
       if(text)say(text);
