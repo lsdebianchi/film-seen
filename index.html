@@ -1236,7 +1236,7 @@ function filmPage(){
   const mine=!!films[current], quick=!mine||quickView;
   if(quick)hero.classList.add("small");
   if(!mine)fillIn(current,f);
-  const always=fromView==="seenView"; // films opened from Saved are ready to edit, with no Edit button
+  const always=fromView==="seenView"||fromView==="watchView"; // films opened from Saved or the Watch List are ready to edit, with no Edit button
   const direct=quick||always;
   const edit=toggle(editing?"Done":"Edit",editing,()=>{editing=!editing},filmPage);edit.style.margin="8px 0";
   const heading=el("h2",f.title);heading.append(markIcons(f,"flags",true));
@@ -1778,7 +1778,9 @@ function paintFindTab(){
   if(people)paintRecs();else{syncFilter();redraw()}
 }
 $("tabSwipe").onclick=()=>{setTab("swipe");paintFindTab()};$("tabPeople").onclick=()=>{setTab("people");paintFindTab()};
+const PAGES=["swipeView","seenView","watchView","exploreView","moreView","howView"]; // pages the app reopens on
 function show(view){
+  if(PAGES.includes(view))local.set("lastView",view);
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));
   document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==view);
   $("title").textContent=TITLES[view]||"";$("bAddTop").hidden=!["swipeView","seenView"].includes(view);clearTimeout(tapTimer);tapped=null;paintPicking();if(view==="moreView")paintPosterInfo();closeSel();paintFilter();menu(false);say("");
@@ -2324,6 +2326,7 @@ draw();paintFindTab();
     queue=[...inbox];addToQueue(SEED).forEach(f=>f.starter=true);
     ready=true;paintFilter();if(mode()!=="auto")syncFilter();draw();paintFindTab();if(useTmdb())topUp();
     savePosters();
+    const last=local.get("lastView","swipeView");if(last!=="swipeView"&&PAGES.includes(last))show(last); // reopen where you left off
     const note=sessionStorage.getItem("imported");if(note){sessionStorage.removeItem("imported");say(note)}
   }catch(e){say(e.message||"Could not load your films. Reload to try again.",true)}
 })();
